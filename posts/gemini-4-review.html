@@ -37,15 +37,18 @@
     figcaption { margin-top: .45em; line-height: 1.55; }
     .comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 1.05em 0 1.35em; }
     .reference { margin: 1em 0; }
-    .model-roles {
-      width: 50%; min-width: min(100%, 24rem); margin: 1.2em auto 1.45em;
+    .model-roles { width: 50%; min-width: min(100%, 24rem); }
+    .rsi-results { width: min(100%, 29rem); }
+    .rsi-results caption { padding-bottom: .5em; color: var(--muted); }
+    .article-table {
+      margin: 1.2em auto 1.45em;
       border-collapse: collapse; font: 0.94rem/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
     }
-    .model-roles th, .model-roles td { padding: .55em .65em; border-bottom: 1px solid var(--rule); text-align: left; }
-    .model-roles thead th { border-block: 1px solid #9aacbb; color: var(--blue); background: #f4f7f9; font-weight: 600; }
-    .model-roles tbody th { font-weight: 400; }
-    .model-roles td { white-space: nowrap; }
-    .opening-figure, .interview-figure { max-width: 640px; margin: 1.2em auto 1.45em; }
+    .article-table th, .article-table td { padding: .55em .65em; border-bottom: 1px solid var(--rule); text-align: left; }
+    .article-table thead th { border-block: 1px solid #9aacbb; color: var(--blue); background: #f4f7f9; font-weight: 600; }
+    .article-table tbody th { font-weight: 400; }
+    .article-table td { white-space: nowrap; }
+    .opening-figure, .interview-figure, .rsi-figure { max-width: 640px; margin: 1.2em auto 1.45em; }
     @media (max-width: 660px) {
       main { padding: 22px 18px 44px; }
       body { font-size: 16px; }
@@ -131,7 +134,7 @@
 <h2>二、从 Argon 到 Neon，四个元素名背后的产品分工</h2>
 <p>这一轮命名从 Pro、Flash 换成了一串元素名，确实容易让人看得有些迷糊。按使用场景梳理，会清楚很多。</p>
 <p>Argon 是 Gemini 4 的首发型号，侧重长上下文推理。后来的三款里，Carbon 偏复杂工程和长程推理，Hydrogen 看重响应速度，Neon 则兼顾日常编码、分析所需的深度与效率。下表中的 GPT 对照，主要帮助理解产品定位。具体能力仍需要放到同一任务和测试条件下比较。<sup class="refs"><a href="#ref-3" aria-label="来源 3">[3]</a> <a href="#ref-8" aria-label="来源 8">[8]</a></sup></p>
-<table id="model-roles" class="model-roles" aria-label="Gemini 4 与 GPT 的常见用途对照">
+<table id="model-roles" class="article-table model-roles" aria-label="Gemini 4 与 GPT 的常见用途对照">
   <thead>
     <tr><th scope="col">常见用途</th><th scope="col">Gemini 4</th><th scope="col">GPT</th></tr>
   </thead>
@@ -244,12 +247,27 @@
 <p>到了 11 月 29 日，Koray 在接受《金融时报》采访时，又进一步将近期能力进步与发布提速，同递归自改进方面的进展联系起来，同时强调继续保留人类监督。<sup class="refs"><a href="#ref-13" aria-label="来源 13">[13]</a></sup></p>
 <p>所以，目前更有依据的判断是：<strong>AI 已经在承担越来越多的 AI 研发工作，而完整、持续自我加速的闭环，仍需要更多证据来确认。</strong></p>
 
-<h2>五、下一轮验证，从 Agent 的记忆系统入手</h2>
-<p>我们在尝试让模型参与 Agent 框架的自改进时，观察到了一个很有意思的现象：Gemini 对记忆系统的理解与改动，颇有些“一针见血”的意味。</p>
-<p>后面补这一组更硬核的软件开发和长程测试时，我想把原始任务、代码差异和回归结果放在一起。先看旧版本在哪一步丢了用户早先的约定，再看模型改了哪段逻辑，最后换一道足够长的任务，验证同样的问题还会不会出现。</p>
-<p>这个案例最值得展开的，是模型从具体实现中识别设计问题、提出改进的过程。对于 Agent 系统而言，记忆机制会影响后续任务能够获得什么信息，也会影响系统如何利用过去的经验。对这类机制的改进，已经触及 Agent 本身的工作方式。</p>
-<p>当然，单个案例能直接说明的是：模型具备参与分析和改进 Agent 系统的能力。至于它能否利用改进后的系统，进一步提高后续改进的效率，并在不同任务中反复成立，还需要持续验证。</p>
-<p>这也给了“AI 参与 AI 研发”一个具体的检验办法。把修改前后的表现放回同一批任务里，我们就能检查这次工程改动究竟帮了多少忙。</p>
+<h2 id="rsi-field-test">五、让 Agent 改一改自己的工作环境</h2>
+<p>czj 写 Agent 框架时，常会碰到一个小麻烦。他用 GPT 设计工具，偶尔会拿到一个要 Agent 填的 <code>version</code> 字段，或者一串只有翻源码才看得懂的返回值。换成 Gemini，他觉得沟通起来顺一些。它会多想一步，等另一个 Agent 来用这个工具，手头到底有什么说明？</p>
+<p>有一次，他们在讨论怎么让 Agent 接入新的事件源。开发者知道去哪里翻设计文档，负责写监听脚本的 Agent 却未必找得到。Gemini 提议把脚本该放在哪儿、怎样在本地试跑，写成一份随工具附带、用时再读的开发指南（Skill）。它还想给 Agent 留一个查运行状态的入口。过几天收不到事件，Agent 自己就能看看脚本还在不在跑。czj 说的“理解上下文”，在这里就有了一个具体的样子。</p>
+<figure id="rsi-event-source" class="reference rsi-figure">
+  <a href="assets/gemini-4-review/rsi-event-source-design.png"><img src="assets/gemini-4-review/rsi-event-source-design.png" width="1508" height="1408" loading="lazy" decoding="async" alt="事件源接入方案讨论截图。Gemini 提议补充开发 Skill、接入确认卡，以及供 Agent 查看监听状态和报错的只读入口。"></a>
+  <figcaption>czj 留下的事件源方案讨论截图。三项建议当时还在等他确认。点击可看原图。</figcaption>
+</figure>
+<h3 id="rsi-memory">一页项目笔记，长到了 128 KB</h3>
+<p>另一次，czj 在 DolphinBench 里给一个叫 Morgan 的个人助理回放了几个月的对话。助理会在夜里整理记忆。回放到第 736 轮时，czj 问负责改框架的 Agent，跑到这里，记忆系统露出什么问题了？它翻了运行日志和实际写下来的笔记，发现光是一个项目就记了将近 128 KB，里面有 59 个按日期排的标题。再看整理记忆用的提示词，里面偏偏要求它每次动手前先把整页读完。每晚整理起初只要 98 秒，后来要花 215 到 285 秒。</p>
+<p>Agent 给每个主题页设了长度上限，项目页只更新当前进展，经过留在每日日志里。如果当天只聊了几句，就攒到后面再整理。这些改动合进开发分支后，用同一段历史重跑，最长的主题页缩到了约 16 KB。有一天只积了 275 个 token。czj 在日志里看到，那晚一次模型都没调，这点内容留到第二晚一起整理了。</p>
+<table class="article-table rsi-results">
+  <caption>Morgan 前 753 轮对话，同一批 93 道可答题</caption>
+  <thead><tr><th scope="col">复测指标</th><th scope="col">改前</th><th scope="col">改后</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">完整产品配置 · 答对题数</th><td>80 / 93</td><td>81 / 93</td></tr>
+    <tr><th scope="row">完整产品配置 · 单题中位耗时</th><td>70.0 秒</td><td>39.8 秒</td></tr>
+    <tr><th scope="row">只用记忆作答 · 答对题数</th><td>79 / 93</td><td>78 / 93</td></tr>
+    <tr><th scope="row">只用记忆作答 · 单题中位耗时</th><td>71.4 秒</td><td>43.4 秒</td></tr>
+  </tbody>
+</table>
+<p>我看这组数，最有把握说的是，两种设置下，答一道题都快了近半分钟。至于记得更准了没有，完整配置多答对一题，只用记忆反倒少答对一题。这轮实验里，什么时候停下旧版本的测试、把哪一版留作对照，都是 czj 拍的板。复测跨了一夜，结果出来后，原先做分析的 Agent 也还得有人叫它回来。下一轮我最想看的是，它能不能自己接着翻那几道错题。</p>
 <p>这也是这次实测让我觉得 Gemini 值得重新关注的原因：Coding 和长程任务能力的提升，既影响我们今天能把多少工作交给它，也可能影响未来 AI 系统本身会以怎样的速度被改进。</p>
 <p>如果你对 Gemini 的判断，仍然来自几个月前的一次使用体验，现在值得拿手边最熟悉、也最难的一个任务，再试一次。</p>
 <footer class="sources"><h2>参考资料</h2>
