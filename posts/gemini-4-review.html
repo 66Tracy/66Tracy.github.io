@@ -37,8 +37,15 @@
     figcaption { margin-top: .45em; line-height: 1.55; }
     .comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 1.05em 0 1.35em; }
     .reference { margin: 1em 0; }
-    .model-figure { width: 50%; margin-inline: auto; }
-    .opening-figure { max-width: 640px; margin: 1.2em auto 1.45em; }
+    .model-roles {
+      width: 50%; min-width: min(100%, 24rem); margin: 1.2em auto 1.45em;
+      border-collapse: collapse; font: 0.94rem/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .model-roles th, .model-roles td { padding: .55em .65em; border-bottom: 1px solid var(--rule); text-align: left; }
+    .model-roles thead th { border-block: 1px solid #9aacbb; color: var(--blue); background: #f4f7f9; font-weight: 600; }
+    .model-roles tbody th { font-weight: 400; }
+    .model-roles td { white-space: nowrap; }
+    .opening-figure, .interview-figure { max-width: 640px; margin: 1.2em auto 1.45em; }
     @media (max-width: 660px) {
       main { padding: 22px 18px 44px; }
       body { font-size: 16px; }
@@ -123,10 +130,17 @@
 <p>把这些信息放在一起，我更倾向于这样的理解：<strong>Flash 承担了快速迭代、验证改进和吸收反馈的角色。Gemini 4 则承载着下一代前沿模型的研发投入。</strong></p>
 <h2>二、从 Argon 到 Neon，四个元素名背后的产品分工</h2>
 <p>这一轮命名从 Pro、Flash 换成了一串元素名，确实容易让人看得有些迷糊。按使用场景梳理，会清楚很多。</p>
-<p>Argon 是 Gemini 4 的首发型号。后来的三款里，Carbon 偏复杂工程和长程推理，Hydrogen 看重响应速度，Neon 则兼顾日常编码、分析所需的深度与效率。下图中的 GPT 对照，主要帮助理解产品定位。具体能力仍需要放到同一任务和测试条件下比较。<sup class="refs"><a href="#ref-3" aria-label="来源 3">[3]</a> <a href="#ref-8" aria-label="来源 8">[8]</a></sup></p>
-<figure class="reference model-figure">
-  <a href="assets/gemini-4-review/gemini-model-roles.svg"><img src="assets/gemini-4-review/gemini-model-roles.svg" width="680" height="456" alt="Argon 是 Gemini 4 的首发型号。按任务用途，Carbon 与 GPT-6.2 Astra 均偏复杂工程，Neon 与 GPT-6.2 Sol 偏日常编码分析，Hydrogen 与 GPT-6 Luna 偏快速高频任务。"></a>
-</figure>
+<p>Argon 是 Gemini 4 的首发型号，侧重长上下文推理。后来的三款里，Carbon 偏复杂工程和长程推理，Hydrogen 看重响应速度，Neon 则兼顾日常编码、分析所需的深度与效率。下表中的 GPT 对照，主要帮助理解产品定位。具体能力仍需要放到同一任务和测试条件下比较。<sup class="refs"><a href="#ref-3" aria-label="来源 3">[3]</a> <a href="#ref-8" aria-label="来源 8">[8]</a></sup></p>
+<table id="model-roles" class="model-roles" aria-label="Gemini 4 与 GPT 的常见用途对照">
+  <thead>
+    <tr><th scope="col">常见用途</th><th scope="col">Gemini 4</th><th scope="col">GPT</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">复杂工程、长程任务</th><td>Carbon</td><td>GPT-6.2 Astra</td></tr>
+    <tr><th scope="row">日常编码、业务分析</th><td>Neon</td><td>GPT-6.2 Sol</td></tr>
+    <tr><th scope="row">快速响应、高频任务</th><td>Hydrogen</td><td>GPT-6 Luna</td></tr>
+  </tbody>
+</table>
 <p>其中，Neon 尤其值得关注。根据 Google 公布的评测，它在长上下文图遍历、业务自动化和部分编码任务上，取得了高于 GPT-6.2 Sol 的成绩。当然，这些结果对应具体基准、推理设置和运行框架，仍需要通过真实任务确认其适用范围。<sup class="refs"><a href="#ref-3" aria-label="来源 3">[3]</a></sup></p>
 <p>API 成本也有一个容易忽略的细节。按标准费率，GPT-6.2 Sol 在较短上下文下更便宜。当输入超过 272K tokens、触发其长上下文费率后，Neon 的未缓存输入单价更低，输出单价则持平。最终花费还要结合实际 token 用量与缓存情况来看。<sup class="refs"><a href="#ref-3" aria-label="来源 3">[3]</a> <a href="#ref-9" aria-label="来源 9">[9]</a></sup></p>
 <h2>三、多 Case 实测，从榜单上的名次到手里的交付物</h2>
@@ -218,6 +232,10 @@
 <h2>四、从 Gemini 变强，到 Gemini 参与研发下一代 Gemini</h2>
 <p>围绕这一轮能力提升，一个很有吸引力的问题是：Google 是否已经开始通过 AI，加速下一代 AI 的研发？</p>
 <p>11 月 19 日，Google DeepMind 发布了 Hannah Fry 与 Koray Kavukcuoglu 的访谈，其中专门讨论了递归自改进，也就是 RSI（Recursive Self-Improvement）。结合访谈内容，有几个层次值得分开理解。<sup class="refs"><a href="#ref-11" aria-label="来源 11">[11]</a></sup></p>
+<figure id="deepmind-interview" class="reference interview-figure">
+  <a href="assets/gemini-4-review/deepmind-interview-fry-kavukcuoglu.png"><img src="assets/gemini-4-review/deepmind-interview-fry-kavukcuoglu.png" width="1606" height="884" loading="lazy" decoding="async" alt="Google DeepMind 访谈画面，两位嘉宾坐在书架前交谈，英文字幕提到实时监控。"></a>
+  <figcaption>Hannah Fry 与 Koray Kavukcuoglu 在访谈中谈到如何持续监控运行中的系统。<a href="https://www.youtube.com/watch?v=FORdPIWOH5k">观看 YouTube 原片</a></figcaption>
+</figure>
 <p><strong>首先，完整的研发闭环仍有相当高的门槛。</strong> 它涉及提出假设、设计实验、理解数据、分析结果，以及训练和评估下一代模型。按 Koray 的说法，要把这一整套过程交给模型独立完成，还有一段距离。</p>
 <p><strong>其次，Gemini 已经深入参与下一代 Gemini 的研发。</strong> 当前模型可以承担其中一些环节，并已成为研发工作中的重要依赖。</p>
 <p><strong>更难的部分，是研究判断。</strong> 模型需要理解研究目标、实验的意义，以及结果究竟支持什么结论，才能决定下一步该往哪里走。</p>
