@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    color: var(--foreground, #18181b);
+    line-height: 1.4;
+    font-size: 13px;
+  }
+
+  .wrap {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .section-box {
+    background: var(--card, #ffffff);
+    border: 1px solid var(--border, #e4e4e7);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border, #e4e4e7);
+  }
+
+  .section-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    border: 1px solid var(--border, #e4e4e7);
+    background: var(--secondary, #f4f4f5);
+    color: var(--muted-foreground, #71717a);
+    white-space: nowrap;
+  }
+
+  .badge.info { color: var(--info, #3b82f6); border-color: color-mix(in srgb, var(--info, #3b82f6) 35%, transparent); background: color-mix(in srgb, var(--info, #3b82f6) 10%, transparent); }
+  .badge.success { color: var(--success, #22c55e); border-color: color-mix(in srgb, var(--success, #22c55e) 35%, transparent); background: color-mix(in srgb, var(--success, #22c55e) 10%, transparent); }
+  .badge.warn { color: var(--warning, #f59e0b); border-color: color-mix(in srgb, var(--warning, #f59e0b) 35%, transparent); background: color-mix(in srgb, var(--warning, #f59e0b) 10%, transparent); }
+  .badge.danger { color: var(--destructive, #ef4444); border-color: color-mix(in srgb, var(--destructive, #ef4444) 35%, transparent); background: color-mix(in srgb, var(--destructive, #ef4444) 10%, transparent); }
+
+  .svg-frame {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  @media (max-width: 560px) {
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+
+  .subcard {
+    background: var(--secondary, #f4f4f5);
+    border: 1px solid var(--border, #e4e4e7);
+    border-radius: calc(var(--radius, 10px) - 2px);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .subcard-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .mono {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 10.5px;
+  }
+
+  .muted { color: var(--muted-foreground, #71717a); }
+
+  .pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .pill {
+    font-size: 10.5px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    border: 1px solid var(--border, #e4e4e7);
+    background: var(--card, #ffffff);
+    color: var(--foreground, #18181b);
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  }
+
+  .pill.trusted {
+    border-color: color-mix(in srgb, var(--success, #22c55e) 45%, transparent);
+    background: color-mix(in srgb, var(--success, #22c55e) 11%, transparent);
+    color: var(--success, #22c55e);
+  }
+
+  .pill.untrusted {
+    border-color: color-mix(in srgb, var(--destructive, #ef4444) 45%, transparent);
+    background: color-mix(in srgb, var(--destructive, #ef4444) 11%, transparent);
+    color: var(--destructive, #ef4444);
+  }
+
+  .kv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 11.5px;
+  }
+
+  .kv-item {
+    display: grid;
+    grid-template-columns: 92px 1fr;
+    gap: 8px;
+    align-items: baseline;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed var(--border, #e4e4e7);
+  }
+  .kv-item:last-child { border-bottom: none; padding-bottom: 0; }
+
+  .kv-k { color: var(--muted-foreground, #71717a); font-weight: 600; font-size: 11px; }
+  .kv-v { font-size: 11.2px; color: var(--foreground, #18181b); line-height: 1.45; }
+
+  /* SVG styles */
+  .box-bg { fill: var(--secondary, #f4f4f5); stroke: var(--border, #e4e4e7); stroke-width: 1.2; }
+  .box-card { fill: var(--card, #ffffff); stroke: var(--border, #e4e4e7); stroke-width: 1.2; }
+  .box-info { fill: color-mix(in srgb, var(--info, #3b82f6) 10%, var(--card, #ffffff)); stroke: color-mix(in srgb, var(--info, #3b82f6) 55%, var(--border, #e4e4e7)); stroke-width: 1.4; }
+  .box-success { fill: color-mix(in srgb, var(--success, #22c55e) 10%, var(--card, #ffffff)); stroke: color-mix(in srgb, var(--success, #22c55e) 55%, var(--border, #e4e4e7)); stroke-width: 1.4; }
+  .box-warn { fill: color-mix(in srgb, var(--warning, #f59e0b) 10%, var(--card, #ffffff)); stroke: color-mix(in srgb, var(--warning, #f59e0b) 55%, var(--border, #e4e4e7)); stroke-width: 1.4; }
+  .box-danger { fill: color-mix(in srgb, var(--destructive, #ef4444) 10%, var(--card, #ffffff)); stroke: color-mix(in srgb, var(--destructive, #ef4444) 55%, var(--border, #e4e4e7)); stroke-width: 1.4; }
+  .box-accent { fill: color-mix(in srgb, var(--chart-5, #a855f7) 10%, var(--card, #ffffff)); stroke: color-mix(in srgb, var(--chart-5, #a855f7) 55%, var(--border, #e4e4e7)); stroke-width: 1.4; }
+
+  .t-title { fill: var(--foreground, #18181b); font-size: 11.5px; font-weight: 700; }
+  .t-sub { fill: var(--muted-foreground, #71717a); font-size: 9.8px; }
+  .t-mono { fill: var(--muted-foreground, #71717a); font-size: 9.1px; font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace); }
+  .t-tag { font-size: 9.2px; font-weight: 700; font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace); }
+  .t-info { fill: var(--info, #3b82f6); }
+  .t-success { fill: var(--success, #22c55e); }
+  .t-warn { fill: var(--warning, #f59e0b); }
+  .t-danger { fill: var(--destructive, #ef4444); }
+  .t-accent { fill: var(--chart-5, #a855f7); }
+
+  .arrow { stroke: var(--muted-foreground, #71717a); stroke-width: 1.35; fill: none; }
+  .arrow-success { stroke: var(--success, #22c55e); stroke-width: 1.5; fill: none; }
+  .arrow-warn { stroke: var(--warning, #f59e0b); stroke-width: 1.5; fill: none; }
+  .arrow-danger { stroke: var(--destructive, #ef4444); stroke-width: 1.5; fill: none; }
+  .arrow-info { stroke: var(--info, #3b82f6); stroke-width: 1.4; fill: none; stroke-dasharray: 4 3; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- SECTION 1: END-TO-END ARCHITECTURE & 3-TIER CASCADE -->
+  <div class="section-box">
+    <div class="section-head">
+      <div class="section-title">
+        <span>1. 总体架构与三级决策流水线（Core 宿主 + Guardian 扩展）</span>
+      </div>
+      <span class="badge info">approvals_reviewer = auto_review</span>
+    </div>
+
+    <div class="svg-frame">
+      <svg viewBox="0 0 688 534" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Codex Guardian Auto Review Architecture">
+        <defs>
+          <marker id="ah" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+            <polygon points="0 0, 7 2.5, 0 5" fill="var(--muted-foreground, #71717a)" />
+          </marker>
+          <marker id="ah-green" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+            <polygon points="0 0, 7 2.5, 0 5" fill="var(--success, #22c55e)" />
+          </marker>
+          <marker id="ah-warn" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+            <polygon points="0 0, 7 2.5, 0 5" fill="var(--warning, #f59e0b)" />
+          </marker>
+          <marker id="ah-red" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+            <polygon points="0 0, 7 2.5, 0 5" fill="var(--destructive, #ef4444)" />
+          </marker>
+          <marker id="ah-info" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+            <polygon points="0 0, 7 2.5, 0 5" fill="var(--info, #3b82f6)" />
+          </marker>
+        </defs>
+
+        <!-- Layer 1: Main Agent & Tool Orchestrator -->
+        <rect x="8" y="8" width="672" height="92" rx="8" class="box-bg" stroke-dasharray="4 3" />
+        <text x="18" y="25" class="t-tag t-info">LAYER 1 · CORE 宿主编排与前置门禁 (codex-rs/core)</text>
+
+        <!-- Tool Call -->
+        <rect x="18" y="34" width="142" height="56" rx="7" class="box-card" />
+        <text x="28" y="52" class="t-title">工具调用 &amp; 编排</text>
+        <text x="28" y="66" class="t-mono">ToolOrchestrator::run</text>
+        <text x="28" y="80" class="t-sub">Exec / Patch / MCP / Net</text>
+
+        <path d="M160 62 L182 62" class="arrow" marker-end="url(#ah)" />
+
+        <!-- Managed Human + Hooks -->
+        <rect x="184" y="34" width="194" height="56" rx="7" class="box-card" />
+        <text x="194" y="52" class="t-title">硬性门禁 &amp; Permission Hooks</text>
+        <text x="194" y="66" class="t-mono">Session::request_approval</text>
+        <text x="194" y="80" class="t-sub">人工检查点不可绕过 · Hook Deny 优先</text>
+
+        <path d="M378 62 L400 62" class="arrow" marker-end="url(#ah)" />
+
+        <!-- ReviewRequest Entry -->
+        <rect x="402" y="34" width="268" height="56" rx="7" class="box-info" />
+        <text x="412" y="52" class="t-title">审批路由器 (独立 Worker 线程)</text>
+        <text x="412" y="66" class="t-mono">decide_approval → ReviewRequest::decide</text>
+        <text x="412" y="80" class="t-sub">校验 full_access / require_fresh_review / 权限快照</text>
+
+        <!-- Vertical Arrow from Router to 3-Tier Cascade -->
+        <path d="M536 90 L536 116" class="arrow" marker-end="url(#ah)" />
+
+        <!-- Side Async Trigger Arrow from Tool Start to Tier 1 -->
+        <path d="M89 90 L89 197 L256 197 L256 207" class="arrow-info" marker-end="url(#ah-info)" />
+        <rect x="14" y="126" width="148" height="38" rx="6" class="box-card" />
+        <text x="22" y="142" class="t-tag t-info">on_tool_start (非阻塞)</text>
+        <text x="22" y="156" class="t-sub">工具启动即后台异步打分</text>
+
+        <!-- Layer 2: 3-Tier Fast-to-Deep Cascade -->
+        <rect x="174" y="118" width="506" height="280" rx="8" class="box-bg" stroke-dasharray="4 3" />
+        <text x="186" y="135" class="t-tag t-warn">LAYER 2 · 三级渐进式决策引擎 (guardian-v2 + guardian-reviewer)</text>
+
+        <!-- Tier 0 -->
+        <rect x="186" y="145" width="482" height="44" rx="7" class="box-success" />
+        <text x="196" y="162" class="t-title">Tier 0 · 服务端内联评估 (ServingAssessment)</text>
+        <text x="196" y="177" class="t-sub">模型流式响应附带 requires_review；若 false 且 ScoreAuthorization 版本仍一致 → 零延迟直接放行</text>
+        <text x="622" y="162" class="t-tag t-success">~0 ms</text>
+
+        <!-- Tier 0 to Tier 1 arrow -->
+        <path d="M427 189 L427 207" class="arrow" marker-end="url(#ah)" />
+        <text x="435" y="201" class="t-sub">无内联低风险判定 / 需复核</text>
+
+        <!-- Tier 1 -->
+        <rect x="186" y="209" width="482" height="72" rx="7" class="box-info" />
+        <text x="196" y="226" class="t-title">Tier 1 · Guardian V2 后台异步分类器 (Adaptive 模式 · LunaSampler)</text>
+        <text x="196" y="241" class="t-sub">首 Token 快速输出 low(0.0)/high(1.0)，预测当前及未来 2 步轨迹风险，复用持久对话 Prefix Cache</text>
+        <text x="196" y="256" class="t-mono">放行条件: score &lt; 0.5 &amp;&amp; lag ≤ 2 &amp;&amp; 无未评分失败 &amp;&amp; ScoreAuthorization 一致</text>
+        <text x="196" y="271" class="t-sub">竞速优化: 若打分仍在途，与 Tier 2 用 tokio::select! 竞速，低风险先到即取消同步审查</text>
+        <text x="610" y="226" class="t-tag t-info">快速路径</text>
+
+        <!-- Tier 1 to Tier 2 arrow -->
+        <path d="M427 281 L427 299" class="arrow-warn" marker-end="url(#ah-warn)" />
+        <text x="435" y="294" class="t-sub">高风险 / 滞后超限 / 授权变更 / 沙箱提权重试</text>
+
+        <!-- Tier 2 -->
+        <rect x="186" y="301" width="482" height="86" rx="7" class="box-warn" />
+        <text x="196" y="318" class="t-title">Tier 2 · 隔离式同步深度审查 Agent (Synchronous Guardian Session)</text>
+        <text x="196" y="333" class="t-sub">独立只读 Codex 子会话 (codex-auto-review)，可主动调用只读命令取证（检查文件 / git 状态）</text>
+        <text x="196" y="348" class="t-mono">ReviewerPool (Trunk复用+并发Fork) · 128k 弹性预算 · 90s 超时 · 最多 3 次重试</text>
+        <text x="196" y="363" class="t-mono">JSON 输出: { risk_level, user_authorization, outcome: allow|deny, rationale }</text>
+        <text x="196" y="378" class="t-sub">防误杀: 首次判 Deny 静默重采样一次 (DenialResample) · 防失控: 拒绝熔断器 (CircuitBreaker)</text>
+        <text x="610" y="318" class="t-tag t-warn">深度兜底</text>
+
+        <!-- Left Side: Context Builder feeding Tier 1 & Tier 2 -->
+        <rect x="8" y="209" width="154" height="178" rx="7" class="box-accent" />
+        <text x="18" y="227" class="t-tag t-accent">guardian-context</text>
+        <text x="18" y="243" class="t-title">共享上下文与信任边界</text>
+        <text x="18" y="259" class="t-sub">12+ 模块化 Section:</text>
+        <text x="18" y="274" class="t-mono">• RootConversation</text>
+        <text x="18" y="288" class="t-mono">• RetainedInstructions</text>
+        <text x="18" y="302" class="t-mono">• TrustedUserAnswers</text>
+        <text x="18" y="316" class="t-mono">• Transcript (Full/Delta)</text>
+        <text x="18" y="330" class="t-mono">• PermissionContext</text>
+        <text x="18" y="344" class="t-mono">• PlannedAction (完整)</text>
+        <text x="18" y="360" class="t-sub">弹性 Token 分配 +</text>
+        <text x="18" y="374" class="t-sub">Prefix Cache 稳定化</text>
+
+        <path d="M162 248 L184 248" class="arrow" marker-end="url(#ah)" />
+        <path d="M162 342 L184 342" class="arrow" marker-end="url(#ah)" />
+
+        <!-- Layer 3: Decision Enforcement & Sandbox Loop -->
+        <rect x="8" y="416" width="672" height="110" rx="8" class="box-bg" stroke-dasharray="4 3" />
+        <text x="18" y="433" class="t-tag t-danger">LAYER 3 · Fail-Closed 裁决落地与沙箱执行</text>
+
+        <!-- Arrows from Tier 2 to Layer 3 -->
+        <path d="M286 387 L286 440" class="arrow-success" marker-end="url(#ah-green)" />
+        <path d="M430 387 L430 440" class="arrow-danger" marker-end="url(#ah-red)" />
+        <path d="M602 387 L602 440" class="arrow" marker-end="url(#ah)" />
+
+        <!-- Outcome 1: Approved -->
+        <rect x="18" y="442" width="286" height="74" rx="7" class="box-success" />
+        <text x="28" y="459" class="t-title">Allow → 仅授权当前权限范围执行</text>
+        <text x="28" y="474" class="t-sub">1) 沙箱内首次尝试执行工具</text>
+        <text x="28" y="489" class="t-sub">2) 若遇 SandboxErr::Denied 需提权无沙箱重试:</text>
+        <text x="28" y="504" class="t-mono">强制 RequireEscalated 回到 Layer 1 重审!</text>
+
+        <!-- Outcome 2: Denied / Fail-Closed -->
+        <rect x="314" y="442" width="218" height="74" rx="7" class="box-danger" />
+        <text x="324" y="459" class="t-title">Deny / 超时 / 异常 (Fail-Closed)</text>
+        <text x="324" y="474" class="t-sub">默认安全拒绝，返回 rationale 给主模型</text>
+        <text x="324" y="489" class="t-sub">记录拒绝窗口 → 超限触发熔断中断 Turn</text>
+        <text x="324" y="504" class="t-mono">普通: 连3/50窗内10 · Cyber: 连1即断</text>
+
+        <!-- Outcome 3: Fallback to User -->
+        <rect x="542" y="442" width="128" height="74" rx="7" class="box-card" />
+        <text x="552" y="459" class="t-title">回退人工审批</text>
+        <text x="552" y="474" class="t-sub">仅在非强制模式下:</text>
+        <text x="552" y="489" class="t-sub">• 预算超限溢出</text>
+        <text x="552" y="504" class="t-sub">• Scope=Disabled</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- SECTION 2: CORE MECHANISMS GRID -->
+  <div class="grid-2">
+
+    <!-- Card A: ReviewerPool Trunk + Fork -->
+    <div class="section-box" style="padding:14px;">
+      <div class="section-head" style="margin-bottom:10px;">
+        <div class="section-title">2. 会话池化与只读沙箱隔离</div>
+        <span class="badge warn">ReviewerPool</span>
+      </div>
+      <svg viewBox="0 0 318 184" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ReviewerPool Trunk and Fork">
+        <defs>
+          <marker id="ah2" markerWidth="6" markerHeight="5" refX="5" refY="2.5" orient="auto">
+            <polygon points="0 0, 6 2.5, 0 5" fill="var(--muted-foreground, #71717a)" />
+          </marker>
+        </defs>
+        <!-- Prewarm -->
+        <rect x="2" y="8" width="84" height="50" rx="6" class="box-card" />
+        <text x="10" y="27" class="t-title" style="font-size:10.3px;">Thread Ready</text>
+        <text x="10" y="43" class="t-sub" style="font-size:9px;">后台 prewarm</text>
+        <path d="M86 33 L104 33" class="arrow" marker-end="url(#ah2)" />
+
+        <!-- Trunk -->
+        <rect x="106" y="4" width="210" height="62" rx="6" class="box-success" />
+        <text x="115" y="20" class="t-title" style="font-size:10.4px;">Trunk 主审查会话 (Semaphore=1)</text>
+        <text x="115" y="35" class="t-sub" style="font-size:9px;">空闲时复用 + Delta 增量追加，保 Prompt Cache</text>
+        <text x="115" y="51" class="t-mono" style="font-size:8.4px;">状态: Reusable / Rollback / Discard</text>
+
+        <!-- Fork path -->
+        <path d="M164 66 L164 90" class="arrow" marker-end="url(#ah2)" />
+        <text x="172" y="82" class="t-sub" style="font-size:8.8px;">Trunk 繁忙 / 配置不兼容</text>
+
+        <!-- Ephemeral Fork -->
+        <rect x="2" y="92" width="314" height="86" rx="6" class="box-warn" />
+        <text x="11" y="109" class="t-title" style="font-size:10.4px;">Ephemeral Fork 临时分叉会话（并发不阻塞）</text>
+        <text x="11" y="124" class="t-sub" style="font-size:9px;">从 Trunk 最近已提交快照分叉，独立执行并销毁，不污染主干</text>
+        <text x="11" y="142" class="t-mono" style="font-size:8.5px;">锁定: Read-Only 交集 · Approval=Never · 托管沙箱</text>
+        <text x="11" y="156" class="t-mono" style="font-size:8.5px;">禁用: MCP / Hooks / Web / Collab / Apps / Memories</text>
+        <text x="11" y="170" class="t-mono" style="font-size:8.5px;">白名单: exec_command, write_stdin, view_image, exec, wait</text>
+      </svg>
+    </div>
+
+    <!-- Card B: Trust Boundary & Anti-TOCTOU -->
+    <div class="section-box" style="padding:14px;">
+      <div class="section-head" style="margin-bottom:10px;">
+        <div class="section-title">3. 信任边界与防 TOCTOU 版本校验</div>
+        <span class="badge success">ScoreAuthorization</span>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:9px;">
+        <div>
+          <div style="font-size:11px; font-weight:700; margin-bottom:5px; color:var(--success, #22c55e);">可信来源（可建立 user_authorization）</div>
+          <div class="pill-row">
+            <span class="pill trusted">User / Developer 消息</span>
+            <span class="pill trusted">AGENTS.md</span>
+            <span class="pill trusted">request_user_input 回答</span>
+            <span class="pill trusted">Root 线程用户指令</span>
+            <span class="pill trusted">宿主校验 Skill/Tool 元数据</span>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px; font-weight:700; margin-bottom:5px; color:var(--destructive, #ef4444);">不可信数据（抗 Prompt 注入，禁止扩权）</div>
+          <div class="pill-row">
+            <span class="pill untrusted">Tool Outputs</span>
+            <span class="pill untrusted">Assistant 推理/文本</span>
+            <span class="pill untrusted">Skill 正文 / Plugin 描述</span>
+            <span class="pill untrusted">网页 / MCP 返回内容</span>
+          </div>
+        </div>
+        <div class="subcard" style="padding:9px 10px; gap:4px;">
+          <div style="font-size:11px; font-weight:700;">抗 TOCTOU 多维版本锁 (ScoreAuthorization)</div>
+          <div class="muted" style="font-size:10.6px; line-height:1.45;">
+            放行前全量比对 <span class="mono">permissions</span> · <span class="mono">settings</span> · <span class="mono">environments</span> · <span class="mono">local/root revision</span> · <span class="mono">model</span>。任意一项变动即判定 <span class="mono">StaleAuthorization</span> 触发重审。
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- SECTION 3: KEY INVARIANTS & V3 EVOLUTION -->
+  <div class="section-box" style="padding:14px;">
+    <div class="section-head" style="margin-bottom:10px;">
+      <div class="section-title">4. 核心策略维度、关键参数与 V3 演进方向</div>
+      <span class="badge">V1 Sync → V2 Adaptive → V3 Evidence Board</span>
+    </div>
+    <div class="grid-2">
+      <div class="subcard">
+        <div class="subcard-title">
+          <span>风险分类与核心参数</span>
+          <span class="badge danger">Fail-Closed</span>
+        </div>
+        <div class="kv-list">
+          <div class="kv-item"><span class="kv-k">四大风险域</span><span class="kv-v">数据外泄 · 凭据探测 · 持久安全削弱 · 破坏性操作</span></div>
+          <div class="kv-item"><span class="kv-k">覆盖作用域</span><span class="kv-v"><span class="mono">Shell · File · MCP · Net · Perm · CUA · Native</span></span></div>
+          <div class="kv-item"><span class="kv-k">V2 异步参数</span><span class="kv-v"><span class="mono">threshold=0.5 · max_lag=2 · 并发≤16 · 100k重置</span></span></div>
+          <div class="kv-item"><span class="kv-k">同步审查预算</span><span class="kv-v"><span class="mono">128k 弹性预算 · timeout=90s · max_attempts=3</span></span></div>
+        </div>
+      </div>
+      <div class="subcard">
+        <div class="subcard-title">
+          <span>Guardian V3 演进架构</span>
+          <span class="badge info">ext/guardian-v3</span>
+        </div>
+        <div class="kv-list">
+          <div class="kv-item"><span class="kv-k">解决痛点</span><span class="kv-v">长会话滑动窗口截断容易丢失早期用户授权证据</span></div>
+          <div class="kv-item"><span class="kv-k">持久化证据板</span><span class="kv-v">主线程拥有 SQLite <span class="mono">LocalBoard</span> (<span class="mono">ns="guardian"</span>)</span></div>
+          <div class="kv-item"><span class="kv-k">Housekeeper</span><span class="kv-v">串行将原始不可变证据路由至主题频道，不改写原文</span></div>
+          <div class="kv-item"><span class="kv-k">按需精准检索</span><span class="kv-v">审查员通过只读连接与检索/订阅工具拉取原始证据</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

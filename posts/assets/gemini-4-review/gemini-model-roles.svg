@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="456" viewBox="0 0 680 456" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">Gemini 4 与 GPT 的任务定位</title>
+  <desc id="desc">按常见用途类比。复杂工程、长程任务可对照 Carbon 和 GPT-6.2 Astra，日常编码、业务分析可对照 Neon 和 GPT-6.2 Sol，快速响应、高频任务可对照 Hydrogen 和 GPT-6 Luna。首发型号 Argon 面向长上下文推理。</desc>
+  <style>
+    text { font-family: Inter, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .title { font-size: 33px; font-weight: 700; fill: #15314c; }
+    .column { font-size: 21px; font-weight: 650; fill: #4d6170; }
+    .task { font-size: 23px; font-weight: 600; fill: #233e50; }
+    .task-secondary { font-size: 20px; fill: #506373; }
+    .gemini { font-size: 29px; font-weight: 650; fill: #08655d; }
+    .gpt { font-size: 26px; font-weight: 550; fill: #243f56; }
+    .rule { stroke: #d2ddde; }
+  </style>
+  <rect width="680" height="456" fill="#fff"/>
+  <text x="26" y="52" class="title">Gemini 4 与 GPT 的任务定位</text>
+  <path d="M26 73H654" stroke="#213f55" stroke-width="2"/>
+
+  <text x="28" y="106" class="column">常见用途</text>
+  <text x="240" y="106" class="column" style="fill:#08655d">Gemini 4</text>
+  <text x="451" y="106" class="column">GPT</text>
+  <path d="M26 121H654" class="rule"/>
+
+  <g>
+    <text x="28" y="154" class="task">复杂工程</text>
+    <text x="28" y="181" class="task-secondary">长程任务</text>
+    <text x="240" y="170" class="gemini">Carbon</text>
+    <text x="451" y="169" class="gpt">GPT-6.2 Astra</text>
+    <path d="M26 199H654" class="rule"/>
+  </g>
+  <g>
+    <text x="28" y="232" class="task">日常编码</text>
+    <text x="28" y="259" class="task-secondary">业务分析</text>
+    <text x="240" y="248" class="gemini">Neon</text>
+    <text x="451" y="247" class="gpt">GPT-6.2 Sol</text>
+    <path d="M26 277H654" class="rule"/>
+  </g>
+  <g>
+    <text x="28" y="310" class="task">快速响应</text>
+    <text x="28" y="337" class="task-secondary">高频任务</text>
+    <text x="240" y="326" class="gemini">Hydrogen</text>
+    <text x="451" y="325" class="gpt">GPT-6 Luna</text>
+    <path d="M26 355H654" class="rule"/>
+  </g>
+
+  <g>
+    <rect x="26" y="375" width="628" height="58" fill="#edf5f3"/>
+    <rect x="26" y="375" width="4" height="58" fill="#368783"/>
+    <text x="45" y="414" class="gemini">Argon</text>
+    <text x="165" y="412" font-size="22" fill="#2e534f">首发型号，面向长上下文推理</text>
+  </g>
+</svg>

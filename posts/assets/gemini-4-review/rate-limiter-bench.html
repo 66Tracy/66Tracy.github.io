@@ -1,0 +1,2672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API Rate Limiter Bench — Token Bucket vs Sliding Window Log</title>
+  <style>
+    :root {
+      --bg-canvas: #09090b;
+      --bg-surface: #111114;
+      --bg-surface-hover: #16161a;
+      --bg-inset: #0c0c0f;
+      --bg-control: #18181d;
+
+      --border-subtle: #1f1f25;
+      --border-default: #292932;
+      --border-strong: #3a3a46;
+
+      --text-primary: #ededef;
+      --text-secondary: #9898a3;
+      --text-muted: #62626d;
+
+      --accent-tb: #38bdf8;
+      --accent-tb-dim: rgba(56, 189, 248, 0.14);
+      --accent-swl: #d99b26;
+      --accent-swl-dim: rgba(217, 155, 38, 0.14);
+
+      --ok: #2fb36d;
+      --ok-dim: rgba(47, 179, 109, 0.14);
+      --wait: #e5a530;
+      --wait-dim: rgba(229, 165, 48, 0.14);
+      --drop: #e5484d;
+      --drop-dim: rgba(229, 72, 77, 0.14);
+
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 8px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      min-width: 320px;
+    }
+
+    .tabular {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Shell */
+    .app-shell {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 16px 20px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Header Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      flex-shrink: 0;
+      transition: background 0.15s ease;
+    }
+
+    .live-dot.paused {
+      background: var(--text-muted);
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sim-clock {
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding: 0 8px;
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sim-clock span {
+      color: var(--text-primary);
+    }
+
+    /* Buttons */
+    button {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border-default);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border-radius: var(--radius-md);
+      height: 30px;
+      padding: 0 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+
+    button:hover {
+      background: var(--bg-surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    button:active {
+      transform: translateY(0.5px);
+    }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 1.5px solid var(--text-primary);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--text-primary);
+      color: #09090b;
+      border-color: var(--text-primary);
+      font-weight: 600;
+      padding: 0 13px;
+    }
+
+    .btn-primary:hover {
+      background: #ffffff;
+      border-color: #ffffff;
+      color: #09090b;
+    }
+
+    .btn-primary.burst-flash {
+      background: #f5c35b;
+      border-color: #f5c35b;
+      color: #09090b;
+    }
+
+    .kbd {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .btn-primary .kbd {
+      border-color: rgba(9, 9, 11, 0.22);
+      color: rgba(9, 9, 11, 0.72);
+      background: rgba(9, 9, 11, 0.07);
+    }
+
+    /* Segmented control */
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .segmented button {
+      height: 24px;
+      padding: 0 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 4px;
+      font-size: 11px;
+    }
+
+    .segmented button:hover {
+      color: var(--text-primary);
+      background: transparent;
+      border-color: transparent;
+    }
+
+    .segmented button.active {
+      background: var(--bg-control);
+      color: var(--text-primary);
+      border-color: var(--border-default);
+    }
+
+    /* Control Strip */
+    .control-strip {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(150px, 1fr)) auto;
+      gap: 14px 18px;
+      align-items: center;
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .slider-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .slider-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .slider-val {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .slider-val .unit {
+      font-weight: 400;
+      color: var(--text-muted);
+      margin-left: 2px;
+    }
+
+    /* Custom minimalist range input */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 16px;
+      background: transparent;
+      cursor: pointer;
+      --pct: 50%;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 3px;
+      border-radius: 2px;
+      background: linear-gradient(
+        to right,
+        #787886 0%,
+        #787886 var(--pct),
+        var(--border-default) var(--pct),
+        var(--border-default) 100%
+      );
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--text-primary);
+      border: 2px solid var(--bg-surface);
+      margin-top: -4.5px;
+      transition: transform 0.1s ease;
+    }
+
+    input[type="range"]:hover::-webkit-slider-thumb {
+      transform: scale(1.12);
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 3px;
+      border-radius: 2px;
+      background: var(--border-default);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--text-primary);
+      border: 2px solid var(--bg-surface);
+    }
+
+    .control-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-left: 14px;
+      border-left: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
+    }
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .meta-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Dual Comparison Grid */
+    .bench-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .algo-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .panel-head {
+      padding: 12px 14px 10px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .panel-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .series-bar {
+      width: 3px;
+      height: 13px;
+      border-radius: 1.5px;
+      flex-shrink: 0;
+    }
+
+    .series-bar.tb { background: var(--accent-tb); }
+    .series-bar.swl { background: var(--accent-swl); }
+
+    .panel-cn {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--text-secondary);
+    }
+
+    .panel-formula {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .panel-pass-badge {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      flex-shrink: 0;
+    }
+
+    .pass-value {
+      font-size: 20px;
+      font-weight: 600;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+
+    .pass-caption {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Compact 4-column KPI strip inside each algorithm panel */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-inset);
+    }
+
+    .kpi-cell {
+      padding: 8px 12px;
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .kpi-cell:last-child {
+      border-right: none;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kpi-num {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .kpi-num.ok { color: var(--ok); }
+    .kpi-num.wait { color: var(--wait); }
+    .kpi-num.drop { color: var(--drop); }
+
+    .kpi-sub {
+      font-size: 10px;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    /* Canvas Stage */
+    .stage-wrap {
+      position: relative;
+      background: var(--bg-inset);
+      height: 236px;
+      width: 100%;
+    }
+
+    .stage-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .panel-foot {
+      padding: 8px 14px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: var(--bg-surface);
+      flex-wrap: wrap;
+    }
+
+    .foot-metric {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .foot-metric strong {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    /* Chart Panel */
+    .chart-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+
+    .chart-head {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .chart-head-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .chart-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 2px;
+      border-radius: 1px;
+    }
+
+    .legend-swatch.dashed {
+      background: repeating-linear-gradient(
+        to right,
+        var(--text-muted) 0 3px,
+        transparent 3px 5px
+      );
+    }
+
+    .chart-hover-readout {
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 18px;
+    }
+
+    .chart-body {
+      position: relative;
+      height: 184px;
+      background: var(--bg-inset);
+    }
+
+    .chart-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    /* Bottom Split: Divergence Trace + Engineering Notes */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 12px;
+    }
+
+    .ledger-panel,
+    .insight-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .section-head {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .count-pill {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: var(--bg-control);
+      border: 1px solid var(--border-subtle);
+      padding: 1px 6px;
+      border-radius: 10px;
+    }
+
+    .trace-table-wrap {
+      max-height: 188px;
+      overflow-y: auto;
+      background: var(--bg-inset);
+    }
+
+    .trace-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+
+    .trace-table th {
+      position: sticky;
+      top: 0;
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      font-weight: 500;
+      text-align: left;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+
+    .trace-table td {
+      padding: 5px 10px;
+      border-bottom: 1px solid rgba(31, 31, 37, 0.7);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .trace-table tr.diff-row td {
+      background: rgba(229, 165, 48, 0.045);
+    }
+
+    .status-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 10.5px;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+
+    .status-tag.ok {
+      color: var(--ok);
+      background: var(--ok-dim);
+    }
+
+    .status-tag.queued-ok {
+      color: var(--wait);
+      background: var(--wait-dim);
+    }
+
+    .status-tag.drop {
+      color: var(--drop);
+      background: var(--drop-dim);
+    }
+
+    .status-tag.burst {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border-default);
+    }
+
+    .diff-badge {
+      color: var(--accent-swl);
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    /* Engineering Comparison Matrix */
+    .matrix-body {
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      background: var(--bg-inset);
+      flex: 1;
+    }
+
+    .compare-row {
+      display: grid;
+      grid-template-columns: 78px 1fr 1fr;
+      gap: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 11.5px;
+      align-items: baseline;
+    }
+
+    .compare-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .compare-dim {
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    .compare-val {
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .compare-val strong {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .live-verdict {
+      margin-top: auto;
+      padding: 8px 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .live-verdict strong {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    /* Legend bar for particle colors */
+    .particle-legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .dot-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot-chip i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg-inset);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-default);
+      border-radius: 3px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--border-strong);
+    }
+
+    /* Responsive */
+    @media (max-width: 1120px) {
+      .control-strip {
+        grid-template-columns: repeat(2, minmax(160px, 1fr));
+      }
+      .control-meta {
+        grid-column: 1 / -1;
+        padding-left: 0;
+        padding-top: 8px;
+        border-left: none;
+        border-top: 1px solid var(--border-subtle);
+      }
+      .bottom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 860px) {
+      .app-shell {
+        padding: 12px;
+      }
+      .bench-grid {
+        grid-template-columns: 1fr;
+      }
+      .brand-sub {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      button {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <h1 class="brand-title">
+          <span class="live-dot" id="liveDot"></span>
+          API 限流算法实时对比压测台
+        </h1>
+        <span class="brand-sub">同源请求流并行注入，实测 Token Bucket 与 Sliding Window Log 限流行为</span>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="sim-clock tabular" title="仿真虚拟时钟（暂停时冻结）">
+          <span>t = <strong id="simClockText">00:00.0</strong></span>
+        </div>
+
+        <button id="toggleRunBtn" type="button" title="暂停或恢复仿真 (Space)">
+          <span id="toggleRunLabel">暂停</span>
+          <span class="kbd">Space</span>
+        </button>
+
+        <button id="resetBtn" type="button" title="清空计数与历史曲线 (R)">
+          重置
+          <span class="kbd">R</span>
+        </button>
+
+        <button id="burstBtn" type="button" class="btn-primary" title="立即注入突发流量洪峰 (B)">
+          注入突发洪峰 <span id="burstBtnCount" class="tabular">+50</span>
+          <span class="kbd">B</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Control Strip -->
+    <section class="control-strip" aria-label="压测与限流参数控制">
+      <div class="slider-group">
+        <div class="slider-head">
+          <label class="slider-label" for="qpsSlider">入站请求速率 (QPS)</label>
+          <span class="slider-val tabular"><span id="qpsVal">16</span><span class="unit">req/s</span></span>
+        </div>
+        <input id="qpsSlider" type="range" min="2" max="100" step="1" value="16" />
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-head">
+          <label class="slider-label" for="rateSlider">限流基准速率 (Rate)</label>
+          <span class="slider-val tabular"><span id="rateVal">20</span><span class="unit">req/s</span></span>
+        </div>
+        <input id="rateSlider" type="range" min="5" max="60" step="1" value="20" />
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-head">
+          <label class="slider-label" for="capSlider">令牌桶容量 (Capacity)</label>
+          <span class="slider-val tabular"><span id="capVal">30</span><span class="unit">tokens</span></span>
+        </div>
+        <input id="capSlider" type="range" min="5" max="80" step="1" value="30" />
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-head">
+          <label class="slider-label" for="queueSlider">排队缓冲深度 (Queue)</label>
+          <span class="slider-val tabular"><span id="queueVal">6</span><span class="unit">slots</span></span>
+        </div>
+        <input id="queueSlider" type="range" min="0" max="20" step="1" value="6" />
+      </div>
+
+      <div class="control-meta">
+        <div class="meta-item">
+          <span class="meta-label">洪峰规模</span>
+          <div class="segmented" id="burstSizeGroup" role="group" aria-label="突发洪峰规模">
+            <button type="button" data-burst="25">+25</button>
+            <button type="button" data-burst="50" class="active">+50</button>
+            <button type="button" data-burst="100">+100</button>
+          </div>
+        </div>
+
+        <div class="meta-item">
+          <span class="meta-label">滑动窗口</span>
+          <div class="segmented" id="windowSizeGroup" role="group" aria-label="滑动窗口时长">
+            <button type="button" data-window="1" class="active">1.0s</button>
+            <button type="button" data-window="2">2.0s</button>
+            <button type="button" data-window="5">5.0s</button>
+          </div>
+        </div>
+
+        <div class="meta-item">
+          <span class="meta-label">到达分布</span>
+          <div class="segmented" id="arrivalGroup" role="group" aria-label="请求到达分布">
+            <button type="button" data-arrival="poisson" class="active">泊松</button>
+            <button type="button" data-arrival="uniform">均匀</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dual Side-by-Side Comparison Panels -->
+    <main class="bench-grid">
+      <!-- Left: Token Bucket -->
+      <article class="algo-panel" aria-label="Token Bucket 实时仿真">
+        <div class="panel-head">
+          <div class="panel-title-wrap">
+            <div class="panel-title">
+              <span class="series-bar tb"></span>
+              Token Bucket
+              <span class="panel-cn">令牌桶</span>
+            </div>
+            <div class="panel-formula tabular" id="tbFormula">refill = 20/s, capacity = 30, queue ≤ 6 (TTL 600ms)</div>
+          </div>
+          <div class="panel-pass-badge">
+            <span class="pass-value tabular" id="tbPassRate" style="color: var(--accent-tb);">100.0%</span>
+            <span class="pass-caption">近 2s 通过率</span>
+          </div>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi-cell">
+            <span class="kpi-label">200 通过</span>
+            <span class="kpi-num ok tabular"><span id="tbOk">0</span><span class="kpi-sub" id="tbOkSub"></span></span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">排队中</span>
+            <span class="kpi-num wait tabular"><span id="tbQueued">0</span><span class="kpi-sub" id="tbAvgWait">0ms</span></span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">429 拒绝</span>
+            <span class="kpi-num drop tabular"><span id="tbDrop">0</span><span class="kpi-sub" id="tbDropPct">0%</span></span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">剩余令牌</span>
+            <span class="kpi-num tabular"><span id="tbTokens">30.0</span><span class="kpi-sub" id="tbCapRef">/30</span></span>
+          </div>
+        </div>
+
+        <div class="stage-wrap">
+          <canvas id="tbCanvas" class="stage-canvas"></canvas>
+        </div>
+
+        <div class="panel-foot">
+          <span class="foot-metric">空间复杂度 <strong class="tabular">O(1)</strong>（仅存 tokens + lastRefillTs）</span>
+          <span class="foot-metric">当前突发余量 <strong class="tabular" id="tbBurstHeadroom">30 req</strong></span>
+        </div>
+      </article>
+
+      <!-- Right: Sliding Window Log -->
+      <article class="algo-panel" aria-label="Sliding Window Log 实时仿真">
+        <div class="panel-head">
+          <div class="panel-title-wrap">
+            <div class="panel-title">
+              <span class="series-bar swl"></span>
+              Sliding Window Log
+              <span class="panel-cn">滑动窗口日志</span>
+            </div>
+            <div class="panel-formula tabular" id="swlFormula">limit = 20 / 1.0s, queue ≤ 6 (TTL 600ms)</div>
+          </div>
+          <div class="panel-pass-badge">
+            <span class="pass-value tabular" id="swlPassRate" style="color: var(--accent-swl);">100.0%</span>
+            <span class="pass-caption">近 2s 通过率</span>
+          </div>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi-cell">
+            <span class="kpi-label">200 通过</span>
+            <span class="kpi-num ok tabular"><span id="swlOk">0</span><span class="kpi-sub" id="swlOkSub"></span></span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">排队中</span>
+            <span class="kpi-num wait tabular"><span id="swlQueued">0</span><span class="kpi-sub" id="swlAvgWait">0ms</span></span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">429 拒绝</span>
+            <span class="kpi-num drop tabular"><span id="swlDrop">0</span><span class="kpi-sub" id="swlDropPct">0%</span></span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">窗口日志数</span>
+            <span class="kpi-num tabular"><span id="swlUsed">0</span><span class="kpi-sub" id="swlMaxRef">/20</span></span>
+          </div>
+        </div>
+
+        <div class="stage-wrap">
+          <canvas id="swlCanvas" class="stage-canvas"></canvas>
+        </div>
+
+        <div class="panel-foot">
+          <span class="foot-metric">空间复杂度 <strong class="tabular">O(N)</strong>（ZSET 估算 <strong class="tabular" id="swlMemEst">0 B</strong>）</span>
+          <span class="foot-metric">窗口剩余配额 <strong class="tabular" id="swlHeadroom">20 req</strong></span>
+        </div>
+      </article>
+    </main>
+
+    <!-- Real-Time Telemetry Line Chart -->
+    <section class="chart-panel" aria-label="实时通过率与吞吐趋势图">
+      <div class="chart-head">
+        <div class="chart-head-left">
+          <span class="chart-title">实时遥测曲线（近 30s）</span>
+          <div class="segmented" id="chartModeGroup" role="group" aria-label="曲线指标切换">
+            <button type="button" data-mode="passRate" class="active">通过率 (%)</button>
+            <button type="button" data-mode="throughput">实测吞吐 (QPS)</button>
+            <button type="button" data-mode="latency">排队延迟 (ms)</button>
+          </div>
+          <div class="legend">
+            <span class="legend-item">
+              <span class="legend-swatch" style="background: var(--accent-tb);"></span>
+              Token Bucket
+            </span>
+            <span class="legend-item">
+              <span class="legend-swatch" style="background: var(--accent-swl);"></span>
+              Sliding Window Log
+            </span>
+            <span class="legend-item" id="ingressLegendItem">
+              <span class="legend-swatch dashed"></span>
+              入站 QPS
+            </span>
+          </div>
+        </div>
+
+        <div class="chart-hover-readout tabular" id="chartReadout">
+          <span class="particle-legend">
+            <span class="dot-chip"><i style="background: var(--ok);"></i>200 通过</span>
+            <span class="dot-chip"><i style="background: var(--wait);"></i>排队等待</span>
+            <span class="dot-chip"><i style="background: var(--drop);"></i>429 拒绝</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="chart-body">
+        <canvas id="telemetryChart" class="chart-canvas"></canvas>
+      </div>
+    </section>
+
+    <!-- Bottom Grid: Decision Trace & Trade-off Matrix -->
+    <section class="bottom-grid">
+      <div class="ledger-panel">
+        <div class="section-head">
+          <span class="section-title">
+            同源请求判定对照流
+            <span class="count-pill tabular" id="diffCountPill">分歧 0</span>
+          </span>
+          <div class="segmented" id="traceFilterGroup" role="group" aria-label="日志过滤">
+            <button type="button" data-filter="all" class="active">全部</button>
+            <button type="button" data-filter="diff">仅看分歧</button>
+            <button type="button" data-filter="drop">仅看 429</button>
+          </div>
+        </div>
+        <div class="trace-table-wrap">
+          <table class="trace-table">
+            <thead>
+              <tr>
+                <th>Req ID</th>
+                <th>时刻</th>
+                <th>来源</th>
+                <th>Token Bucket</th>
+                <th>Sliding Window Log</th>
+                <th>差异</th>
+              </tr>
+            </thead>
+            <tbody id="traceBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="insight-panel">
+        <div class="section-head">
+          <span class="section-title">工程权衡与实时观测</span>
+          <span class="count-pill tabular" id="totalReqPill">总请求 0</span>
+        </div>
+        <div class="matrix-body">
+          <div class="compare-row">
+            <span class="compare-dim">突发吸收</span>
+            <span class="compare-val"><strong>Token Bucket</strong> 借助预存桶容量吸收瞬时尖峰，超额后按恒定速率平滑放行。</span>
+            <span class="compare-val"><strong>Window Log</strong> 严格遵守任意 W 秒内不超过配额，突发后出现“窗口滞后空窗”。</span>
+          </div>
+          <div class="compare-row">
+            <span class="compare-dim">边界精度</span>
+            <span class="compare-val">允许短时 <strong>Capacity</strong> 级突发冲穿下游，需按后端瞬时承压设桶上限。</span>
+            <span class="compare-val">无固定窗口边界双倍突刺问题，精确到毫秒级时间戳滑动。</span>
+          </div>
+          <div class="compare-row">
+            <span class="compare-dim">分布式代价</span>
+            <span class="compare-val">Redis 仅需 <strong>2 个字段</strong> + Lua 原子脚本，高并发下内存恒定。</span>
+            <span class="compare-val">需维护 <strong>Sorted Set</strong> 存每次请求时间戳，高 QPS / 长窗口下内存线性膨胀。</span>
+          </div>
+          <div class="live-verdict" id="liveVerdict">
+            当前系统处于稳态：入站速率低于限流阈值，两套算法通过率一致。点击右上角 <strong>注入突发洪峰</strong> 或按 <strong>B</strong> 键，观察瞬时尖峰下的蓄水吸收与窗口挂起差异。
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // Configuration & Shared State
+      // ============================================================
+      const MAX_QUEUE_WAIT_MS = 600;
+      const ROLLING_WINDOW_MS = 2000;
+      const CHART_HISTORY_SEC = 30;
+      const SAMPLE_INTERVAL_MS = 120;
+      const MAX_TRACE_ROWS = 240;
+
+      const state = {
+        running: true,
+        simTimeMs: 0,
+        nextReqId: 1,
+
+        // User-controlled parameters
+        ingressQps: 16,
+        rateLimit: 20,
+        bucketCapacity: 30,
+        queueDepth: 6,
+        burstSize: 50,
+        windowSec: 1.0,
+        arrivalMode: 'poisson', // 'poisson' | 'uniform'
+        chartMode: 'passRate',  // 'passRate' | 'throughput' | 'latency'
+        traceFilter: 'all',     // 'all' | 'diff' | 'drop'
+
+        // Traffic generator scheduling
+        nextArrivalMs: 80,
+        pendingBurst: [],       // array of scheduled burst timestamps
+        burstEvents: [],        // { timeMs, size } for vertical markers on chart
+
+        // Synchronized trace ledger (keyed by reqId until both resolve)
+        traceMap: new Map(),
+        traceRows: [],
+        diffCount: 0,
+        totalRequests: 0,
+
+        // Chart telemetry samples
+        lastSampleMs: 0,
+        samples: [],            // { t, tbPass, swlPass, tbQps, swlQps, inQps, tbLat, swlLat }
+        ingressStamps: [],      // recent request arrival timestamps (for real ingress QPS)
+
+        // Hover state on chart
+        chartHoverX: null,
+        chartHoverIdx: -1,
+      };
+
+      // ============================================================
+      // Limiter Engines (Mathematically Faithful & Virtual-Clock Driven)
+      // ============================================================
+      function createStats() {
+        return {
+          ok: 0,
+          okQueued: 0,
+          drop: 0,
+          dropTimeout: 0,
+          recentOutcomes: [],   // { t, ok: boolean, waitMs: number }
+          particles: [],
+          refillDrops: [],
+          surfaceRipple: 0,
+          lastRefillDropMs: 0,
+        };
+      }
+
+      const tb = {
+        tokens: state.bucketCapacity,
+        queue: [], // { reqId, enqueuedAt, deadline, isBurst, particle }
+        stats: createStats(),
+      };
+
+      const swl = {
+        log: [],   // timestamps (ms) of accepted requests within [now - windowMs, now]
+        queue: [], // { reqId, enqueuedAt, deadline, isBurst, particle }
+        stats: createStats(),
+      };
+
+      function getSwlWindowMs() {
+        return state.windowSec * 1000;
+      }
+
+      function getSwlLimit() {
+        return Math.max(1, Math.round(state.rateLimit * state.windowSec));
+      }
+
+      function resetAll() {
+        state.simTimeMs = 0;
+        state.nextReqId = 1;
+        state.nextArrivalMs = 50;
+        state.pendingBurst = [];
+        state.burstEvents = [];
+        state.traceMap.clear();
+        state.traceRows = [];
+        state.diffCount = 0;
+        state.totalRequests = 0;
+        state.lastSampleMs = 0;
+        state.samples = [];
+        state.ingressStamps = [];
+
+        tb.tokens = state.bucketCapacity;
+        tb.queue = [];
+        tb.stats = createStats();
+
+        swl.log = [];
+        swl.queue = [];
+        swl.stats = createStats();
+
+        renderTraceTable();
+        updateDOM();
+      }
+
+      // ============================================================
+      // Trace Ledger Recording (Both Engines Share Req IDs)
+      // ============================================================
+      function initTraceEntry(reqId, ts, isBurst) {
+        const entry = {
+          reqId,
+          ts,
+          isBurst,
+          tb: null,   // { status: 'ok'|'queued-ok'|'drop', waitMs, reason }
+          swl: null,
+          recorded: false,
+        };
+        state.traceMap.set(reqId, entry);
+      }
+
+      function resolveTrace(reqId, algo, status, waitMs, reason) {
+        const entry = state.traceMap.get(reqId);
+        if (!entry) return;
+        entry[algo] = { status, waitMs: Math.round(waitMs), reason };
+
+        if (entry.tb && entry.swl && !entry.recorded) {
+          entry.recorded = true;
+          const tbPassed = entry.tb.status !== 'drop';
+          const swlPassed = entry.swl.status !== 'drop';
+          entry.isDiff = tbPassed !== swlPassed;
+          if (entry.isDiff) state.diffCount++;
+
+          state.traceRows.unshift(entry);
+          if (state.traceRows.length > MAX_TRACE_ROWS) {
+            state.traceRows.pop();
+          }
+          state.traceMap.delete(reqId);
+          traceDirty = true;
+        }
+      }
+
+      let traceDirty = false;
+
+      // ============================================================
+      // Particle Visual Model
+      // ============================================================
+      // Normalized x coordinates in canvas space (0..1)
+      // Ingress: 0.03 -> 0.25 (gate entry)
+      // Mechanism center: 0.28 .. 0.62
+      // Queue lane: sits neatly at bottom/right of mechanism (x ~ 0.66)
+      // Egress 200 OK lane: 0.66 -> 0.97, y ~ 0.30
+      // Egress 429 Drop lane: 0.66 -> 0.97, y ~ 0.76
+
+      function spawnParticle(engineStats, outcome, isBurst, queueIndex = 0) {
+        const p = {
+          phase: 'ingress',   // 'ingress' -> 'queued' | 'ok' | 'drop'
+          targetOutcome: outcome, // 'ok' | 'queued' | 'drop'
+          x: 0.02,
+          y: 0.48 + (Math.random() - 0.5) * 0.14,
+          vx: 0,
+          vy: 0,
+          progress: 0,
+          isBurst,
+          queueSlot: queueIndex,
+          alpha: 1,
+          radius: isBurst ? 3.4 : 2.6,
+          fromQueue: false,
+          alive: true,
+        };
+        engineStats.particles.push(p);
+        if (engineStats.particles.length > 260) {
+          engineStats.particles.shift();
+        }
+        return p;
+      }
+
+      function transitionParticle(p, finalStatus) {
+        if (!p) return;
+        p.targetOutcome = finalStatus;
+        if (p.phase === 'queued') {
+          p.phase = finalStatus;
+          p.fromQueue = true;
+          p.progress = 0;
+        }
+      }
+
+      function updateParticles(stats, dt) {
+        for (let i = stats.particles.length - 1; i >= 0; i--) {
+          const p = stats.particles[i];
+          if (p.phase === 'ingress') {
+            p.progress += dt * 4.6;
+            const t = Math.min(1, p.progress);
+            p.x = 0.03 + t * 0.21;
+            p.y += (0.50 - p.y) * Math.min(1, dt * 8);
+            if (p.progress >= 1) {
+              p.phase = p.targetOutcome;
+              p.progress = 0;
+              if (p.phase === 'ok') {
+                p.x = 0.58;
+                p.y = 0.38 + (Math.random() - 0.5) * 0.06;
+              } else if (p.phase === 'drop') {
+                p.x = 0.58;
+                p.y = 0.64 + (Math.random() - 0.5) * 0.06;
+              }
+            }
+          } else if (p.phase === 'queued') {
+            p.progress += dt;
+          } else if (p.phase === 'ok') {
+            p.progress += dt * 2.15;
+            const t = Math.min(1, p.progress);
+            const startX = p.fromQueue ? 0.74 : 0.58;
+            p.x = startX + t * (0.965 - startX);
+            const targetY = 0.26 + (p.isBurst ? -0.015 : 0.01);
+            p.y += (targetY - p.y) * Math.min(1, dt * 10);
+            if (t > 0.78) p.alpha = Math.max(0, 1 - (t - 0.78) / 0.22);
+            if (p.progress >= 1) p.alive = false;
+          } else if (p.phase === 'drop') {
+            p.progress += dt * 2.05;
+            const t = Math.min(1, p.progress);
+            const startX = p.fromQueue ? 0.74 : 0.58;
+            p.x = startX + t * (0.955 - startX);
+            const targetY = 0.80 + t * 0.03;
+            p.y += (targetY - p.y) * Math.min(1, dt * 9);
+            if (t > 0.68) p.alpha = Math.max(0, 1 - (t - 0.68) / 0.32);
+            if (p.progress >= 1) p.alive = false;
+          }
+
+          if (!p.alive) {
+            stats.particles.splice(i, 1);
+          }
+        }
+
+        // Update token refill droplets
+        for (let i = stats.refillDrops.length - 1; i >= 0; i--) {
+          const d = stats.refillDrops[i];
+          d.y += dt * 2.5;
+          if (d.y >= d.targetY) {
+            stats.surfaceRipple = Math.min(1, stats.surfaceRipple + 0.16);
+            stats.refillDrops.splice(i, 1);
+          }
+        }
+
+        stats.surfaceRipple = Math.max(0, stats.surfaceRipple - dt * 2.6);
+      }
+
+      // ============================================================
+      // Core Rate-Limiting Step Logic
+      // ============================================================
+      function recordOutcome(stats, ok, waitMs, now) {
+        if (ok) {
+          stats.ok++;
+          if (waitMs > 0) stats.okQueued++;
+        } else {
+          stats.drop++;
+        }
+        stats.recentOutcomes.push({ t: now, ok, waitMs });
+      }
+
+      function pruneRolling(stats, now) {
+        const cutoff = now - ROLLING_WINDOW_MS;
+        while (stats.recentOutcomes.length > 0 && stats.recentOutcomes[0].t < cutoff) {
+          stats.recentOutcomes.shift();
+        }
+      }
+
+      function processRequestTB(reqId, now, isBurst) {
+        if (tb.queue.length === 0 && tb.tokens >= 1) {
+          tb.tokens -= 1;
+          tb.stats.surfaceRipple = Math.min(1, tb.stats.surfaceRipple + (isBurst ? 0.45 : 0.18));
+          recordOutcome(tb.stats, true, 0, now);
+          spawnParticle(tb.stats, 'ok', isBurst);
+          resolveTrace(reqId, 'tb', 'ok', 0, 'token');
+        } else if (state.queueDepth > 0 && tb.queue.length < state.queueDepth) {
+          const particle = spawnParticle(tb.stats, 'queued', isBurst, tb.queue.length);
+          tb.queue.push({
+            reqId,
+            enqueuedAt: now,
+            deadline: now + MAX_QUEUE_WAIT_MS,
+            isBurst,
+            particle,
+          });
+        } else {
+          recordOutcome(tb.stats, false, 0, now);
+          spawnParticle(tb.stats, 'drop', isBurst);
+          resolveTrace(reqId, 'tb', 'drop', 0, 'empty');
+        }
+      }
+
+      function processRequestSWL(reqId, now, isBurst) {
+        const winMs = getSwlWindowMs();
+        const limit = getSwlLimit();
+        while (swl.log.length > 0 && now - swl.log[0] >= winMs) {
+          swl.log.shift();
+        }
+
+        if (swl.queue.length === 0 && swl.log.length < limit) {
+          swl.log.push(now);
+          swl.stats.surfaceRipple = Math.min(1, swl.stats.surfaceRipple + (isBurst ? 0.45 : 0.18));
+          recordOutcome(swl.stats, true, 0, now);
+          spawnParticle(swl.stats, 'ok', isBurst);
+          resolveTrace(reqId, 'swl', 'ok', 0, 'window');
+        } else if (state.queueDepth > 0 && swl.queue.length < state.queueDepth) {
+          const particle = spawnParticle(swl.stats, 'queued', isBurst, swl.queue.length);
+          swl.queue.push({
+            reqId,
+            enqueuedAt: now,
+            deadline: now + MAX_QUEUE_WAIT_MS,
+            isBurst,
+            particle,
+          });
+        } else {
+          recordOutcome(swl.stats, false, 0, now);
+          spawnParticle(swl.stats, 'drop', isBurst);
+          resolveTrace(reqId, 'swl', 'drop', 0, 'full');
+        }
+      }
+
+      function emitIncomingRequest(now, isBurst) {
+        const reqId = state.nextReqId++;
+        state.totalRequests++;
+        state.ingressStamps.push(now);
+        initTraceEntry(reqId, now, isBurst);
+        processRequestTB(reqId, now, isBurst);
+        processRequestSWL(reqId, now, isBurst);
+      }
+
+      function triggerBurst() {
+        const count = state.burstSize;
+        const spreadMs = Math.min(260, 110 + count * 1.4);
+        const start = state.simTimeMs;
+        for (let i = 0; i < count; i++) {
+          // Slight natural jitter across the spike window
+          const offset = (i / Math.max(1, count - 1)) * spreadMs + Math.random() * 6;
+          state.pendingBurst.push(start + offset);
+        }
+        state.pendingBurst.sort((a, b) => a - b);
+        state.burstEvents.push({ timeMs: start, size: count });
+
+        // Keep only recent burst markers
+        const cutoff = start - CHART_HISTORY_SEC * 1000 - 2000;
+        while (state.burstEvents.length > 0 && state.burstEvents[0].timeMs < cutoff) {
+          state.burstEvents.shift();
+        }
+
+        // Tactile visual pulse on button
+        const btn = document.getElementById('burstBtn');
+        btn.classList.add('burst-flash');
+        setTimeout(() => btn.classList.remove('burst-flash'), 180);
+
+        if (!state.running) {
+          toggleRunning(true);
+        }
+      }
+
+      function stepSimulation(dt) {
+        const prevTime = state.simTimeMs;
+        state.simTimeMs += dt * 1000;
+        const now = state.simTimeMs;
+
+        // 1. Token Bucket refill
+        const prevFloor = Math.floor(tb.tokens);
+        tb.tokens = Math.min(state.bucketCapacity, tb.tokens + state.rateLimit * dt);
+        const nextFloor = Math.floor(tb.tokens);
+
+        // Spawn falling token refill droplet when bucket isn't full
+        if (nextFloor > prevFloor && tb.tokens < state.bucketCapacity && now - tb.stats.lastRefillDropMs > 55) {
+          tb.stats.lastRefillDropMs = now;
+          const fillRatio = tb.tokens / Math.max(1, state.bucketCapacity);
+          tb.stats.refillDrops.push({
+            x: 0.44 + (Math.random() - 0.5) * 0.04,
+            y: 0.14,
+            targetY: 0.80 - fillRatio * 0.56,
+          });
+        }
+
+        // 2. Prune expired Sliding Window Log entries
+        const winMs = getSwlWindowMs();
+        while (swl.log.length > 0 && now - swl.log[0] >= winMs) {
+          swl.log.shift();
+        }
+
+        // 3. Evict timed-out queued requests in both engines
+        for (let i = tb.queue.length - 1; i >= 0; i--) {
+          if (now >= tb.queue[i].deadline) {
+            const item = tb.queue.splice(i, 1)[0];
+            tb.stats.dropTimeout++;
+            recordOutcome(tb.stats, false, now - item.enqueuedAt, now);
+            transitionParticle(item.particle, 'drop');
+            resolveTrace(item.reqId, 'tb', 'drop', now - item.enqueuedAt, 'timeout');
+          }
+        }
+        for (let i = swl.queue.length - 1; i >= 0; i--) {
+          if (now >= swl.queue[i].deadline) {
+            const item = swl.queue.splice(i, 1)[0];
+            swl.stats.dropTimeout++;
+            recordOutcome(swl.stats, false, now - item.enqueuedAt, now);
+            transitionParticle(item.particle, 'drop');
+            resolveTrace(item.reqId, 'swl', 'drop', now - item.enqueuedAt, 'timeout');
+          }
+        }
+
+        // 4. Drain queues whenever capacity opens up
+        while (tb.queue.length > 0 && tb.tokens >= 1) {
+          const item = tb.queue.shift();
+          tb.tokens -= 1;
+          const waitMs = now - item.enqueuedAt;
+          tb.stats.surfaceRipple = Math.min(1, tb.stats.surfaceRipple + 0.14);
+          recordOutcome(tb.stats, true, waitMs, now);
+          transitionParticle(item.particle, 'ok');
+          resolveTrace(item.reqId, 'tb', 'queued-ok', waitMs, 'queued');
+        }
+
+        const swlLimit = getSwlLimit();
+        while (swl.queue.length > 0 && swl.log.length < swlLimit) {
+          const item = swl.queue.shift();
+          swl.log.push(now);
+          const waitMs = now - item.enqueuedAt;
+          swl.stats.surfaceRipple = Math.min(1, swl.stats.surfaceRipple + 0.14);
+          recordOutcome(swl.stats, true, waitMs, now);
+          transitionParticle(item.particle, 'ok');
+          resolveTrace(item.reqId, 'swl', 'queued-ok', waitMs, 'queued');
+        }
+
+        // 5. Emit scheduled burst requests
+        while (state.pendingBurst.length > 0 && state.pendingBurst[0] <= now) {
+          const ts = state.pendingBurst.shift();
+          emitIncomingRequest(Math.max(prevTime, ts), true);
+        }
+
+        // 6. Emit baseline steady/Poisson traffic
+        let safety = 0;
+        while (state.nextArrivalMs <= now && safety < 25) {
+          emitIncomingRequest(state.nextArrivalMs, false);
+          const meanIntervalMs = 1000 / Math.max(1, state.ingressQps);
+          const interval = state.arrivalMode === 'poisson'
+            ? -Math.log(Math.max(1e-6, 1 - Math.random())) * meanIntervalMs
+            : meanIntervalMs;
+          state.nextArrivalMs += Math.max(3, interval);
+          safety++;
+        }
+
+        // 7. Prune rolling windows
+        pruneRolling(tb.stats, now);
+        pruneRolling(swl.stats, now);
+        const inCutoff = now - ROLLING_WINDOW_MS;
+        while (state.ingressStamps.length > 0 && state.ingressStamps[0] < inCutoff) {
+          state.ingressStamps.shift();
+        }
+
+        // 8. Sample telemetry curve
+        if (now - state.lastSampleMs >= SAMPLE_INTERVAL_MS) {
+          state.lastSampleMs = now;
+          const tbM = computeRollingMetrics(tb.stats);
+          const swlM = computeRollingMetrics(swl.stats);
+          const inQps = state.ingressStamps.length / (ROLLING_WINDOW_MS / 1000);
+          state.samples.push({
+            t: now,
+            tbPass: tbM.passRate,
+            swlPass: swlM.passRate,
+            tbQps: tbM.okQps,
+            swlQps: swlM.okQps,
+            inQps,
+            tbLat: tbM.avgWait,
+            swlLat: swlM.avgWait,
+          });
+
+          const chartCutoff = now - CHART_HISTORY_SEC * 1000 - 500;
+          while (state.samples.length > 0 && state.samples[0].t < chartCutoff) {
+            state.samples.shift();
+          }
+        }
+
+        // 9. Advance visual particles
+        updateParticles(tb.stats, dt);
+        updateParticles(swl.stats, dt);
+      }
+
+      function computeRollingMetrics(stats) {
+        const list = stats.recentOutcomes;
+        if (list.length === 0) {
+          return { passRate: 100, okQps: 0, avgWait: 0 };
+        }
+        let ok = 0;
+        let waitSum = 0;
+        let okCount = 0;
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].ok) {
+            ok++;
+            okCount++;
+            waitSum += list[i].waitMs;
+          }
+        }
+        return {
+          passRate: (ok / list.length) * 100,
+          okQps: ok / (ROLLING_WINDOW_MS / 1000),
+          avgWait: okCount > 0 ? waitSum / okCount : 0,
+        };
+      }
+
+      // ============================================================
+      // Canvas Utilities (HiDPI Crisp Hairlines)
+      // ============================================================
+      function prepCanvas(canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(100, Math.round(rect.width));
+        const h = Math.max(100, Math.round(rect.height));
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w, h };
+      }
+
+      function drawRoundedRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function drawCommonFlowGuides(ctx, w, h) {
+        // Subtle technical dot grid in background
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.028)';
+        for (let gx = 24; gx < w; gx += 28) {
+          for (let gy = 22; gy < h; gy += 28) {
+            ctx.fillRect(gx, gy, 1, 1);
+          }
+        }
+
+        const midY = h * 0.50;
+        const okY = h * 0.26;
+        const dropY = h * 0.80;
+        const mechRight = w * 0.565;
+        const qLeft = w * 0.605;
+        const qRight = w * 0.745;
+
+        // Ingress rail
+        ctx.strokeStyle = '#25252f';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.03, midY);
+        ctx.lineTo(w * 0.24, midY);
+        ctx.stroke();
+
+        // Branch from mechanism to Queue channel
+        ctx.strokeStyle = '#25252f';
+        ctx.beginPath();
+        ctx.moveTo(mechRight, midY);
+        ctx.lineTo(qLeft, midY);
+        ctx.stroke();
+
+        // Direct 200 OK upper rail + queue-to-200 connector
+        ctx.strokeStyle = 'rgba(47, 179, 109, 0.24)';
+        ctx.beginPath();
+        ctx.moveTo(mechRight, h * 0.34);
+        ctx.lineTo(w * 0.60, okY);
+        ctx.lineTo(w * 0.965, okY);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(229, 165, 48, 0.18)';
+        ctx.beginPath();
+        ctx.moveTo(qRight, h * 0.46);
+        ctx.lineTo(w * 0.79, okY);
+        ctx.stroke();
+
+        // Direct 429 Drop lower rail + queue-to-429 connector
+        ctx.strokeStyle = 'rgba(229, 72, 77, 0.24)';
+        ctx.beginPath();
+        ctx.moveTo(mechRight, h * 0.68);
+        ctx.lineTo(w * 0.60, dropY);
+        ctx.lineTo(w * 0.965, dropY);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(229, 72, 77, 0.18)';
+        ctx.beginPath();
+        ctx.moveTo(qRight, h * 0.56);
+        ctx.lineTo(w * 0.79, dropY);
+        ctx.stroke();
+
+        // Subtle lane annotations
+        ctx.font = '500 10px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
+        ctx.fillStyle = '#62626d';
+        ctx.textAlign = 'left';
+        ctx.fillText('INGRESS', w * 0.035, midY - 11);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = 'rgba(47, 179, 109, 0.85)';
+        ctx.fillText('200 OK', w * 0.965, okY - 9);
+
+        ctx.fillStyle = 'rgba(229, 72, 77, 0.85)';
+        ctx.fillText('429 DROP', w * 0.965, dropY - 9);
+      }
+
+      function drawQueueChannel(ctx, w, h, queue, now) {
+        const qx = w * 0.605;
+        const qy = h * 0.41;
+        const qw = w * 0.14;
+        const qh = h * 0.20;
+
+        drawRoundedRect(ctx, qx, qy, qw, qh, 4);
+        ctx.fillStyle = state.queueDepth > 0 ? '#111116' : 'rgba(17,17,22,0.45)';
+        ctx.fill();
+        ctx.strokeStyle = queue.length > 0 ? 'rgba(229, 165, 48, 0.48)' : '#24242d';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.font = '500 9.5px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
+        ctx.fillStyle = queue.length > 0 ? '#e5a530' : '#585864';
+        ctx.textAlign = 'left';
+        const label = state.queueDepth > 0 ? `QUEUE ${queue.length}/${state.queueDepth}` : 'NO QUEUE';
+        ctx.fillText(label, qx + 6, qy + 13);
+
+        if (state.queueDepth <= 0) return;
+
+        // Draw queued particles as compact bars showing remaining TTL
+        const maxSlots = Math.min(state.queueDepth, 10);
+        const maxVisible = Math.min(queue.length, maxSlots);
+        const slotGap = 3;
+        const innerW = qw - 12;
+        const barW = Math.max(3, (innerW - slotGap * (maxSlots - 1)) / maxSlots);
+        const barBaseY = qy + qh - 6;
+        const maxBarH = qh - 23;
+
+        // Subtle empty slot guides
+        ctx.fillStyle = 'rgba(255,255,255,0.035)';
+        for (let s = 0; s < maxSlots; s++) {
+          const sx = qx + 6 + s * (barW + slotGap);
+          ctx.fillRect(sx, barBaseY - maxBarH, barW, maxBarH);
+        }
+
+        for (let i = 0; i < maxVisible; i++) {
+          const item = queue[i];
+          const remainRatio = Math.max(0.10, (item.deadline - now) / MAX_QUEUE_WAIT_MS);
+          const bh = Math.max(3, maxBarH * remainRatio);
+          const bx = qx + 6 + i * (barW + slotGap);
+          ctx.fillStyle = remainRatio < 0.28 ? '#e5484d' : '#e5a530';
+          ctx.fillRect(bx, barBaseY - bh, barW, bh);
+        }
+      }
+
+      function drawParticles(ctx, w, h, stats) {
+        for (let i = 0; i < stats.particles.length; i++) {
+          const p = stats.particles[i];
+          if (p.phase === 'queued') continue; // Queued requests are drawn crisply in the Queue Channel
+
+          const px = p.x * w;
+          const py = p.y * h;
+          let color = '#9898a3';
+          if (p.phase === 'ingress') {
+            color = p.isBurst ? '#f5c35b' : '#b8b8c4';
+          } else if (p.phase === 'ok') {
+            color = p.fromQueue ? '#e5a530' : '#2fb36d';
+          } else if (p.phase === 'drop') {
+            color = '#e5484d';
+          }
+
+          ctx.globalAlpha = p.alpha;
+
+          // Subtle motion streak (crisp, no neon glow)
+          ctx.strokeStyle = color;
+          ctx.lineWidth = p.isBurst ? 1.6 : 1.2;
+          ctx.beginPath();
+          ctx.moveTo(px - 7, py);
+          ctx.lineTo(px, py);
+          ctx.stroke();
+
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(px, py, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Distinct crisp ring for burst packets
+          if (p.isBurst && p.phase === 'ingress') {
+            ctx.strokeStyle = 'rgba(245, 195, 91, 0.5)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(px, py, p.radius + 2.5, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // ============================================================
+      // Render Token Bucket Canvas (Reservoir Water-Level + Droplets)
+      // ============================================================
+      function renderTokenBucketCanvas() {
+        const canvas = document.getElementById('tbCanvas');
+        const { ctx, w, h } = prepCanvas(canvas);
+        ctx.clearRect(0, 0, w, h);
+
+        drawCommonFlowGuides(ctx, w, h);
+
+        // Tank geometry
+        const tankX = w * 0.245;
+        const tankY = h * 0.18;
+        const tankW = w * 0.315;
+        const tankH = h * 0.66;
+        const fillRatio = Math.max(0, Math.min(1, tb.tokens / Math.max(1, state.bucketCapacity)));
+
+        // Top refill nozzle (pipe + offset text so zero overlap)
+        const nozzleX = tankX + tankW * 0.5;
+        ctx.strokeStyle = '#32323e';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(nozzleX, h * 0.04);
+        ctx.lineTo(nozzleX, tankY - 2);
+        ctx.stroke();
+
+        // Nozzle tip tick
+        ctx.beginPath();
+        ctx.moveTo(nozzleX - 4, tankY - 2);
+        ctx.lineTo(nozzleX + 4, tankY - 2);
+        ctx.stroke();
+
+        ctx.font = '500 10px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
+        ctx.fillStyle = '#7b7b87';
+        ctx.textAlign = 'left';
+        ctx.fillText(`+${state.rateLimit}/s refill`, nozzleX + 8, h * 0.11);
+
+        // Falling refill droplets inside tank
+        for (let i = 0; i < tb.stats.refillDrops.length; i++) {
+          const d = tb.stats.refillDrops[i];
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+          ctx.beginPath();
+          ctx.arc(nozzleX + (d.x - 0.44) * w * 0.5, d.y * h, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Tank interior background
+        drawRoundedRect(ctx, tankX, tankY, tankW, tankH, 5);
+        ctx.fillStyle = '#0e0e12';
+        ctx.fill();
+
+        // Clipped water fill with subtle damped meniscus wave
+        ctx.save();
+        drawRoundedRect(ctx, tankX + 1, tankY + 1, tankW - 2, tankH - 2, 4);
+        ctx.clip();
+
+        const liquidH = fillRatio * (tankH - 2);
+        const surfaceY = tankY + tankH - 1 - liquidH;
+
+        if (liquidH > 0.5) {
+          const phase = state.simTimeMs * 0.008;
+          const amp = 1.2 + tb.stats.surfaceRipple * 3.8;
+
+          ctx.beginPath();
+          ctx.moveTo(tankX, tankY + tankH);
+          ctx.lineTo(tankX, surfaceY);
+          const steps = 16;
+          for (let s = 0; s <= steps; s++) {
+            const sx = tankX + (s / steps) * tankW;
+            const sy = surfaceY + Math.sin(phase + s * 0.55) * amp;
+            ctx.lineTo(sx, sy);
+          }
+          ctx.lineTo(tankX + tankW, tankY + tankH);
+          ctx.closePath();
+
+          // Flat, restrained architectural water tint (no neon glow)
+          const grad = ctx.createLinearGradient(0, surfaceY, 0, tankY + tankH);
+          grad.addColorStop(0, 'rgba(56, 189, 248, 0.32)');
+          grad.addColorStop(1, 'rgba(56, 189, 248, 0.10)');
+          ctx.fillStyle = grad;
+          ctx.fill();
+
+          // Crisp surface line
+          ctx.beginPath();
+          for (let s = 0; s <= steps; s++) {
+            const sx = tankX + (s / steps) * tankW;
+            const sy = surfaceY + Math.sin(phase + s * 0.55) * amp;
+            if (s === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.strokeStyle = fillRatio < 0.12 ? '#e5484d' : '#38bdf8';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Calibrated hairline tick marks on left wall of tank
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.lineWidth = 1;
+        for (let t = 1; t <= 3; t++) {
+          const ty = tankY + (tankH * t) / 4;
+          ctx.beginPath();
+          ctx.moveTo(tankX + 1, ty);
+          ctx.lineTo(tankX + 7, ty);
+          ctx.stroke();
+        }
+
+        // Tank outer hairline border
+        drawRoundedRect(ctx, tankX, tankY, tankW, tankH, 5);
+        ctx.strokeStyle = fillRatio < 0.05 ? 'rgba(229, 72, 77, 0.55)' : '#2b2b35';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Crisp central telemetry readout inside tank
+        ctx.textAlign = 'center';
+        ctx.font = '600 17px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
+        ctx.fillStyle = '#ededef';
+        ctx.fillText(tb.tokens.toFixed(1), tankX + tankW / 2, tankY + tankH * 0.50);
+
+        ctx.font = '400 10px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
+        ctx.fillStyle = '#8b8b97';
+        ctx.fillText(`cap ${state.bucketCapacity} (${(fillRatio * 100).toFixed(0)}%)`, tankX + tankW / 2, tankY + tankH * 0.50 + 15);
+
+        // Queue channel & particles
+        drawQueueChannel(ctx, w, h, tb.queue, state.simTimeMs);
+        drawParticles(ctx, w, h, tb.stats);
+      }
+
+      // ============================================================
+      // Render Sliding Window Log Canvas (Live Rolling Log Tape + Quota Gauge)
+      // ============================================================
+      function renderSlidingWindowCanvas() {
+        const canvas = document.getElementById('swlCanvas');
+        const { ctx, w, h } = prepCanvas(canvas);
+        ctx.clearRect(0, 0, w, h);
+
+        drawCommonFlowGuides(ctx, w, h);
+
+        const now = state.simTimeMs;
+        const winMs = getSwlWindowMs();
+        const limit = getSwlLimit();
+        const used = swl.log.length;
+        const ratio = Math.max(0, Math.min(1, used / Math.max(1, limit)));
+
+        // Frame geometry: rolling timestamp tape (top) + occupancy water bar (bottom)
+        const boxX = w * 0.245;
+        const boxY = h * 0.16;
+        const boxW = w * 0.315;
+        const tapeH = h * 0.42;
+
+        // Tape header
+        ctx.font = '500 10px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
+        ctx.fillStyle = '#7b7b87';
+        ctx.textAlign = 'left';
+        ctx.fillText(`-${state.windowSec.toFixed(1)}s`, boxX + 2, boxY - 5);
+        ctx.textAlign = 'center';
+        ctx.fillText('LOG TIMESTAMPS', boxX + boxW * 0.5, boxY - 5);
+        ctx.textAlign = 'right';
+        ctx.fillText('now', boxX + boxW - 2, boxY - 5);
+
+        // Tape container
+        drawRoundedRect(ctx, boxX, boxY, boxW, tapeH, 5);
+        ctx.fillStyle = '#0e0e12';
+        ctx.fill();
+        ctx.strokeStyle = ratio >= 1 ? 'rgba(229, 72, 77, 0.55)' : '#2b2b35';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Subtle quarter-window grid lines inside tape
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+        for (let q = 1; q < 4; q++) {
+          const gx = boxX + (boxW * q) / 4;
+          ctx.beginPath();
+          ctx.moveTo(gx, boxY + 2);
+          ctx.lineTo(gx, boxY + tapeH - 2);
+          ctx.stroke();
+        }
+
+        // Expiration edge indicator (left edge)
+        ctx.strokeStyle = 'rgba(217, 155, 38, 0.35)';
+        ctx.setLineDash([2, 2]);
+        ctx.beginPath();
+        ctx.moveTo(boxX + 3, boxY + 4);
+        ctx.lineTo(boxX + 3, boxY + tapeH - 4);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Draw every active timestamp in swl.log marching right->left
+        const padX = 5;
+        const innerW = boxW - padX * 2;
+        const innerTop = boxY + 8;
+        const innerBot = boxY + tapeH - 8;
+        const barH = innerBot - innerTop;
+
+        for (let i = 0; i < swl.log.length; i++) {
+          const age = now - swl.log[i];
+          const pos = 1 - Math.max(0, Math.min(1, age / winMs)); // 1 = now (right), 0 = expiring (left)
+          const tx = boxX + padX + pos * innerW;
+
+          // Fade slightly as timestamp nears expiration on the left
+          const alpha = 0.25 + 0.75 * pos;
+          ctx.strokeStyle = ratio >= 1
+            ? `rgba(229, 72, 77, ${alpha.toFixed(2)})`
+            : `rgba(217, 155, 38, ${alpha.toFixed(2)})`;
+          ctx.lineWidth = swl.log.length > 60 ? 1.1 : 1.8;
+          ctx.beginPath();
+          ctx.moveTo(tx, innerTop);
+          ctx.lineTo(tx, innerBot);
+          ctx.stroke();
+        }
+
+        // Next expiration countdown hint if window is full
+        if (used >= limit && swl.log.length > 0) {
+          const nextFreeMs = Math.max(0, winMs - (now - swl.log[0]));
+          ctx.font = '500 9.5px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
+          ctx.fillStyle = '#e5484d';
+          ctx.textAlign = 'center';
+          ctx.fillText(`FULL · next slot in ${Math.round(nextFreeMs)}ms`, boxX + boxW * 0.5, boxY + tapeH - 12);
+        }
+
+        // Window Occupancy Water-Level Meter beneath the tape
+        const meterY = boxY + tapeH + 10;
+        const meterH = h * 0.24;
+        drawRoundedRect(ctx, boxX, meterY, boxW, meterH, 5);
+        ctx.fillStyle = '#0e0e12';
+        ctx.fill();
+
+        // Horizontal fill level with crisp leading edge
+        ctx.save();
+        drawRoundedRect(ctx, boxX + 1, meterY + 1, boxW - 2, meterH - 2, 4);
+        ctx.clip();
+
+        const fillW = ratio * (boxW - 2);
+        if (fillW > 0.5) {
+          const grad = ctx.createLinearGradient(boxX, 0, boxX + boxW, 0);
+          if (ratio >= 0.95) {
+            grad.addColorStop(0, 'rgba(229, 72, 77, 0.14)');
+            grad.addColorStop(1, 'rgba(229, 72, 77, 0.34)');
+          } else {
+            grad.addColorStop(0, 'rgba(217, 155, 38, 0.12)');
+            grad.addColorStop(1, 'rgba(217, 155, 38, 0.30)');
+          }
+          ctx.fillStyle = grad;
+          ctx.fillRect(boxX + 1, meterY + 1, fillW, meterH - 2);
+
+          ctx.strokeStyle = ratio >= 0.95 ? '#e5484d' : '#d99b26';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(boxX + 1 + fillW, meterY + 1);
+          ctx.lineTo(boxX + 1 + fillW, meterY + meterH - 1);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        drawRoundedRect(ctx, boxX, meterY, boxW, meterH, 5);
+        ctx.strokeStyle = '#2b2b35';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Readout inside quota meter
+        ctx.textAlign = 'left';
+        ctx.font = '600 12px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
+        ctx.fillStyle = '#ededef';
+        ctx.fillText(`${used} / ${limit}`, boxX + 10, meterY + meterH * 0.60);
+
+        ctx.textAlign = 'right';
+        ctx.font = '400 10px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
+        ctx.fillStyle = '#8b8b97';
+        ctx.fillText(`quota ${(ratio * 100).toFixed(0)}%`, boxX + boxW - 10, meterY + meterH * 0.58);
+
+        // Queue channel & particles
+        drawQueueChannel(ctx, w, h, swl.queue, now);
+        drawParticles(ctx, w, h, swl.stats);
+      }
+
+      // ============================================================
+      // Render Shared Real-Time Telemetry Chart
+      // ============================================================
+      function renderTelemetryChart() {
+        const canvas = document.getElementById('telemetryChart');
+        const { ctx, w, h } = prepCanvas(canvas);
+        ctx.clearRect(0, 0, w, h);
+
+        const padL = 46;
+        const padR = 16;
+        const padT = 16;
+        const padB = 26;
+        const plotW = Math.max(40, w - padL - padR);
+        const plotH = Math.max(40, h - padT - padB);
+
+        const now = state.simTimeMs;
+        const spanMs = CHART_HISTORY_SEC * 1000;
+        const minT = now - spanMs;
+
+        // Determine Y axis scale based on selected chart mode
+        let yMax = 100;
+        let yUnit = '%';
+        if (state.chartMode === 'throughput') {
+          let peak = Math.max(state.ingressQps, state.rateLimit, 20);
+          for (let i = 0; i < state.samples.length; i++) {
+            const s = state.samples[i];
+            peak = Math.max(peak, s.tbQps, s.swlQps, s.inQps);
+          }
+          yMax = Math.ceil(peak / 10) * 10 + 10;
+          yUnit = '';
+        } else if (state.chartMode === 'latency') {
+          let peak = 100;
+          for (let i = 0; i < state.samples.length; i++) {
+            const s = state.samples[i];
+            peak = Math.max(peak, s.tbLat, s.swlLat);
+          }
+          yMax = Math.min(MAX_QUEUE_WAIT_MS, Math.ceil(peak / 100) * 100 + 50);
+          yUnit = 'ms';
+        }
+
+        const xOf = (t) => padL + ((t - minT) / spanMs) * plotW;
+        const yOf = (v) => padT + plotH - (Math.max(0, Math.min(yMax, v)) / yMax) * plotH;
+
+        // Horizontal grid lines + Y labels
+        ctx.font = '400 10px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
+        const ticks = 4;
+        for (let i = 0; i <= ticks; i++) {
+          const val = (yMax * i) / ticks;
+          const y = yOf(val);
+          ctx.strokeStyle = i === 0 ? '#272730' : '#18181f';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(w - padR, y);
+          ctx.stroke();
+
+          ctx.fillStyle = '#62626d';
+          ctx.textAlign = 'right';
+          ctx.fillText(`${Math.round(val)}${yUnit}`, padL - 8, y + 3.5);
+        }
+
+        // X time labels
+        ctx.fillStyle = '#62626d';
+        ctx.textAlign = 'center';
+        for (let sec = 0; sec <= CHART_HISTORY_SEC; sec += 5) {
+          const x = padL + ((CHART_HISTORY_SEC - sec) / CHART_HISTORY_SEC) * plotW;
+          ctx.strokeStyle = '#14141a';
+          ctx.beginPath();
+          ctx.moveTo(x, padT);
+          ctx.lineTo(x, padT + plotH);
+          ctx.stroke();
+          ctx.fillText(sec === 0 ? 'now' : `-${sec}s`, x, h - 8);
+        }
+
+        // Vertical burst event markers
+        for (let i = 0; i < state.burstEvents.length; i++) {
+          const ev = state.burstEvents[i];
+          if (ev.timeMs < minT || ev.timeMs > now) continue;
+          const bx = xOf(ev.timeMs);
+          ctx.strokeStyle = 'rgba(245, 195, 91, 0.35)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(bx, padT);
+          ctx.lineTo(bx, padT + plotH);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = 'rgba(245, 195, 91, 0.85)';
+          ctx.font = '500 9.5px "JetBrains Mono", "SF Mono", ui-monospace, monospace';
+          ctx.textAlign = bx > w - 70 ? 'right' : 'left';
+          ctx.fillText(`Burst +${ev.size}`, bx + (bx > w - 70 ? -4 : 4), padT + 10);
+        }
+
+        // Draw series helper (stroke polyline cleanly, separate path for area tint)
+        function drawPolyline(getter, color, width, dashed = false, fillTint = null) {
+          if (state.samples.length < 2) return;
+          const pts = [];
+          for (let i = 0; i < state.samples.length; i++) {
+            const s = state.samples[i];
+            if (s.t < minT - 400) continue;
+            pts.push({ x: xOf(s.t), y: yOf(getter(s)) });
+          }
+          if (pts.length < 2) return;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(padL, padT, plotW, plotH);
+          ctx.clip();
+
+          // Optional subtle area tint (separate closed path)
+          if (fillTint) {
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) {
+              ctx.lineTo(pts[i].x, pts[i].y);
+            }
+            ctx.lineTo(pts[pts.length - 1].x, padT + plotH);
+            ctx.lineTo(pts[0].x, padT + plotH);
+            ctx.closePath();
+            ctx.fillStyle = fillTint;
+            ctx.fill();
+          }
+
+          // Crisp open polyline stroke
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) {
+            ctx.lineTo(pts[i].x, pts[i].y);
+          }
+          ctx.strokeStyle = color;
+          ctx.lineWidth = width;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          if (dashed) ctx.setLineDash([3, 3]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+
+        if (state.chartMode === 'passRate') {
+          drawPolyline((s) => s.tbPass, '#38bdf8', 1.75, false, 'rgba(56, 189, 248, 0.05)');
+          drawPolyline((s) => s.swlPass, '#d99b26', 1.75, false, 'rgba(217, 155, 38, 0.04)');
+        } else if (state.chartMode === 'throughput') {
+          drawPolyline((s) => s.inQps, '#5f5f6b', 1.2, true);
+          drawPolyline((s) => s.tbQps, '#38bdf8', 1.75, false, 'rgba(56, 189, 248, 0.05)');
+          drawPolyline((s) => s.swlQps, '#d99b26', 1.75, false, 'rgba(217, 155, 38, 0.04)');
+        } else {
+          drawPolyline((s) => s.tbLat, '#38bdf8', 1.75, false, 'rgba(56, 189, 248, 0.05)');
+          drawPolyline((s) => s.swlLat, '#d99b26', 1.75, false, 'rgba(217, 155, 38, 0.04)');
+        }
+
+        // Hover crosshair inspection
+        if (state.chartHoverX !== null && state.samples.length > 0) {
+          const hx = Math.max(padL, Math.min(w - padR, state.chartHoverX));
+          const targetT = minT + ((hx - padL) / plotW) * spanMs;
+          let nearest = state.samples[0];
+          let bestDist = Infinity;
+          for (let i = 0; i < state.samples.length; i++) {
+            const d = Math.abs(state.samples[i].t - targetT);
+            if (d < bestDist) {
+              bestDist = d;
+              nearest = state.samples[i];
+            }
+          }
+
+          if (bestDist < 1500) {
+            const sx = xOf(nearest.t);
+            ctx.strokeStyle = 'rgba(237, 237, 239, 0.25)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(sx, padT);
+            ctx.lineTo(sx, padT + plotH);
+            ctx.stroke();
+
+            const vTb = state.chartMode === 'passRate' ? nearest.tbPass : state.chartMode === 'throughput' ? nearest.tbQps : nearest.tbLat;
+            const vSwl = state.chartMode === 'passRate' ? nearest.swlPass : state.chartMode === 'throughput' ? nearest.swlQps : nearest.swlLat;
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(sx, yOf(vTb), 3.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#d99b26';
+            ctx.beginPath();
+            ctx.arc(sx, yOf(vSwl), 3.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            const ageSec = Math.max(0, (now - nearest.t) / 1000).toFixed(1);
+            const readoutEl = document.getElementById('chartReadout');
+            if (state.chartMode === 'passRate') {
+              readoutEl.innerHTML =
+                `<span>-${ageSec}s</span>` +
+                `<span style="color:var(--accent-tb)">TB ${nearest.tbPass.toFixed(1)}%</span>` +
+                `<span style="color:var(--accent-swl)">SWL ${nearest.swlPass.toFixed(1)}%</span>` +
+                `<span>入站 ${nearest.inQps.toFixed(1)}/s</span>`;
+            } else if (state.chartMode === 'throughput') {
+              readoutEl.innerHTML =
+                `<span>-${ageSec}s</span>` +
+                `<span style="color:var(--accent-tb)">TB ${nearest.tbQps.toFixed(1)} req/s</span>` +
+                `<span style="color:var(--accent-swl)">SWL ${nearest.swlQps.toFixed(1)} req/s</span>` +
+                `<span>入站 ${nearest.inQps.toFixed(1)} req/s</span>`;
+            } else {
+              readoutEl.innerHTML =
+                `<span>-${ageSec}s</span>` +
+                `<span style="color:var(--accent-tb)">TB ${nearest.tbLat.toFixed(0)}ms</span>` +
+                `<span style="color:var(--accent-swl)">SWL ${nearest.swlLat.toFixed(0)}ms</span>`;
+            }
+          }
+        }
+      }
+
+      // ============================================================
+      // DOM Updates (Throttled to ~12Hz for zero layout thrash)
+      // ============================================================
+      function formatClock(ms) {
+        const totalSec = ms / 1000;
+        const mins = Math.floor(totalSec / 60);
+        const secs = (totalSec % 60).toFixed(1).padStart(4, '0');
+        return `${String(mins).padStart(2, '0')}:${secs}`;
+      }
+
+      function formatStatusTag(res) {
+        if (res.status === 'ok') {
+          return `<span class="status-tag ok">200 OK</span>`;
+        }
+        if (res.status === 'queued-ok') {
+          return `<span class="status-tag queued-ok">200 排队 ${res.waitMs}ms</span>`;
+        }
+        const suffix = res.reason === 'timeout' ? `超时 ${res.waitMs}ms` : '立即拒绝';
+        return `<span class="status-tag drop">429 ${suffix}</span>`;
+      }
+
+      function renderTraceTable() {
+        const tbody = document.getElementById('traceBody');
+        const filtered = state.traceRows.filter((row) => {
+          if (state.traceFilter === 'diff') return row.isDiff;
+          if (state.traceFilter === 'drop') return row.tb.status === 'drop' || row.swl.status === 'drop';
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px 10px;">暂无符合筛选条件的判定记录</td></tr>`;
+          return;
+        }
+
+        const html = filtered.slice(0, 28).map((row) => {
+          const src = row.isBurst
+            ? `<span class="status-tag burst">Burst</span>`
+            : `<span style="color:var(--text-muted)">Baseline</span>`;
+          const diffCell = row.isDiff
+            ? `<span class="diff-badge tabular">DIFF</span>`
+            : `<span style="color:var(--text-muted)">—</span>`;
+          return `
+            <tr class="${row.isDiff ? 'diff-row' : ''}">
+              <td class="tabular" style="color:var(--text-primary)">#${String(row.reqId).padStart(4, '0')}</td>
+              <td class="tabular">${formatClock(row.ts)}</td>
+              <td>${src}</td>
+              <td class="tabular">${formatStatusTag(row.tb)}</td>
+              <td class="tabular">${formatStatusTag(row.swl)}</td>
+              <td>${diffCell}</td>
+            </tr>
+          `;
+        }).join('');
+
+        tbody.innerHTML = html;
+      }
+
+      function updateLiveVerdict(tbM, swlM) {
+        const el = document.getElementById('liveVerdict');
+        const swlLimit = getSwlLimit();
+        const passDiff = tbM.passRate - swlM.passRate;
+
+        if (state.pendingBurst.length > 0 || (state.burstEvents.length > 0 && state.simTimeMs - state.burstEvents[state.burstEvents.length - 1].timeMs < 3500)) {
+          if (passDiff > 4) {
+            el.innerHTML = `<strong>洪峰观测：</strong>Token Bucket 借助桶内预存容量（${state.bucketCapacity} tokens），近 2s 通过率领先 <strong>+${passDiff.toFixed(1)}%</strong>；Sliding Window Log 因历史窗口已占用配额（${swl.log.length}/${swlLimit}），触发更激进的排队与 429 保护。`;
+          } else if (passDiff < -4) {
+            el.innerHTML = `<strong>洪峰观测：</strong>由于桶容量（${state.bucketCapacity}）小于滑动窗口配额（${swlLimit}），Sliding Window Log 在本次突发中保留了更高的瞬时配额，通过率领先 <strong>+${Math.abs(passDiff).toFixed(1)}%</strong>。`;
+          } else {
+            el.innerHTML = `<strong>洪峰观测：</strong>双算法均已打满缓冲并触发限流保护，排队队列正在按各自恢复节奏（恒定补充 vs 旧日志滑出）消化积压请求。`;
+          }
+          return;
+        }
+
+        if (state.ingressQps > state.rateLimit) {
+          el.innerHTML = `<strong>持续过载（${state.ingressQps} &gt; ${state.rateLimit} req/s）：</strong>令牌桶水位与滑动窗口配额持续贴近极限，两套算法的长期通过率收敛至约 <strong>${((state.rateLimit / state.ingressQps) * 100).toFixed(0)}%</strong>，区别主要体现在短时抖动与内存开销。`;
+        } else {
+          el.innerHTML = `<strong>稳态运行（${state.ingressQps} ≤ ${state.rateLimit} req/s）：</strong>入站速率未超限流阈值。点击 <strong>注入突发洪峰</strong> 或按 <strong>B</strong> 键，对比两套机制在瞬时尖峰下的水位回落与窗口滞后行为。`;
+        }
+      }
+
+      function updateDOM() {
+        document.getElementById('simClockText').textContent = formatClock(state.simTimeMs);
+
+        const tbM = computeRollingMetrics(tb.stats);
+        const swlM = computeRollingMetrics(swl.stats);
+        const swlLimit = getSwlLimit();
+
+        // Formulas
+        const qText = state.queueDepth > 0 ? `queue ≤ ${state.queueDepth} (TTL ${MAX_QUEUE_WAIT_MS}ms)` : 'strict fail-fast (no queue)';
+        document.getElementById('tbFormula').textContent =
+          `refill = ${state.rateLimit}/s, capacity = ${state.bucketCapacity}, ${qText}`;
+        document.getElementById('swlFormula').textContent =
+          `limit = ${swlLimit} / ${state.windowSec.toFixed(1)}s, ${qText}`;
+
+        // Token Bucket KPIs
+        const tbTotal = tb.stats.ok + tb.stats.drop;
+        document.getElementById('tbPassRate').textContent = `${tbM.passRate.toFixed(1)}%`;
+        document.getElementById('tbOk').textContent = tb.stats.ok;
+        document.getElementById('tbOkSub').textContent = tb.stats.okQueued > 0 ? `(${tb.stats.okQueued}排队)` : '';
+        document.getElementById('tbQueued').textContent = tb.queue.length;
+        document.getElementById('tbAvgWait').textContent = `${Math.round(tbM.avgWait)}ms`;
+        document.getElementById('tbDrop').textContent = tb.stats.drop;
+        document.getElementById('tbDropPct').textContent = tbTotal > 0 ? `${((tb.stats.drop / tbTotal) * 100).toFixed(0)}%` : '0%';
+        document.getElementById('tbTokens').textContent = tb.tokens.toFixed(1);
+        document.getElementById('tbCapRef').textContent = `/${state.bucketCapacity}`;
+        document.getElementById('tbBurstHeadroom').textContent = `${Math.floor(tb.tokens)} req`;
+
+        // Sliding Window Log KPIs
+        const swlTotal = swl.stats.ok + swl.stats.drop;
+        document.getElementById('swlPassRate').textContent = `${swlM.passRate.toFixed(1)}%`;
+        document.getElementById('swlOk').textContent = swl.stats.ok;
+        document.getElementById('swlOkSub').textContent = swl.stats.okQueued > 0 ? `(${swl.stats.okQueued}排队)` : '';
+        document.getElementById('swlQueued').textContent = swl.queue.length;
+        document.getElementById('swlAvgWait').textContent = `${Math.round(swlM.avgWait)}ms`;
+        document.getElementById('swlDrop').textContent = swl.stats.drop;
+        document.getElementById('swlDropPct').textContent = swlTotal > 0 ? `${((swl.stats.drop / swlTotal) * 100).toFixed(0)}%` : '0%';
+        document.getElementById('swlUsed').textContent = swl.log.length;
+        document.getElementById('swlMaxRef').textContent = `/${swlLimit}`;
+        const memBytes = swl.log.length * 64; // Typical Redis ZSET entry overhead ~64B
+        document.getElementById('swlMemEst').textContent = memBytes >= 1024 ? `${(memBytes / 1024).toFixed(2)} KB` : `${memBytes} B`;
+        document.getElementById('swlHeadroom').textContent = `${Math.max(0, swlLimit - swl.log.length)} req`;
+
+        // Ledger counters & verdict
+        document.getElementById('diffCountPill').textContent = `分歧 ${state.diffCount}`;
+        document.getElementById('totalReqPill').textContent = `总请求 ${state.totalRequests}`;
+        updateLiveVerdict(tbM, swlM);
+
+        if (traceDirty) {
+          traceDirty = false;
+          renderTraceTable();
+        }
+      }
+
+      // ============================================================
+      // Controls & Event Bindings
+      // ============================================================
+      function toggleRunning(forceState) {
+        state.running = typeof forceState === 'boolean' ? forceState : !state.running;
+        document.getElementById('toggleRunLabel').textContent = state.running ? '暂停' : '继续';
+        document.getElementById('liveDot').classList.toggle('paused', !state.running);
+      }
+
+      document.getElementById('toggleRunBtn').addEventListener('click', () => toggleRunning());
+      document.getElementById('resetBtn').addEventListener('click', resetAll);
+      document.getElementById('burstBtn').addEventListener('click', triggerBurst);
+
+      // Sliders + progress track sync
+      const qpsSlider = document.getElementById('qpsSlider');
+      const rateSlider = document.getElementById('rateSlider');
+      const capSlider = document.getElementById('capSlider');
+      const queueSlider = document.getElementById('queueSlider');
+
+      function syncSliderTrack(el) {
+        const min = Number(el.min);
+        const max = Number(el.max);
+        const val = Number(el.value);
+        const pct = ((val - min) / Math.max(1, max - min)) * 100;
+        el.style.setProperty('--pct', `${pct.toFixed(1)}%`);
+      }
+
+      [qpsSlider, rateSlider, capSlider, queueSlider].forEach(syncSliderTrack);
+
+      qpsSlider.addEventListener('input', (e) => {
+        state.ingressQps = Number(e.target.value);
+        document.getElementById('qpsVal').textContent = state.ingressQps;
+        syncSliderTrack(e.target);
+        const maxInterval = 1000 / Math.max(1, state.ingressQps);
+        state.nextArrivalMs = Math.min(state.nextArrivalMs, state.simTimeMs + maxInterval);
+      });
+
+      rateSlider.addEventListener('input', (e) => {
+        state.rateLimit = Number(e.target.value);
+        document.getElementById('rateVal').textContent = state.rateLimit;
+        syncSliderTrack(e.target);
+        updateDOM();
+      });
+
+      capSlider.addEventListener('input', (e) => {
+        state.bucketCapacity = Number(e.target.value);
+        document.getElementById('capVal').textContent = state.bucketCapacity;
+        syncSliderTrack(e.target);
+        tb.tokens = Math.min(tb.tokens, state.bucketCapacity);
+        updateDOM();
+      });
+
+      queueSlider.addEventListener('input', (e) => {
+        state.queueDepth = Number(e.target.value);
+        document.getElementById('queueVal').textContent = state.queueDepth;
+        syncSliderTrack(e.target);
+        updateDOM();
+      });
+
+      // Segmented button helper
+      function bindSegmented(groupId, onSelect) {
+        const group = document.getElementById(groupId);
+        group.addEventListener('click', (e) => {
+          const btn = e.target.closest('button');
+          if (!btn) return;
+          group.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          onSelect(btn);
+        });
+      }
+
+      bindSegmented('burstSizeGroup', (btn) => {
+        state.burstSize = Number(btn.dataset.burst);
+        document.getElementById('burstBtnCount').textContent = `+${state.burstSize}`;
+      });
+
+      bindSegmented('windowSizeGroup', (btn) => {
+        state.windowSec = Number(btn.dataset.window);
+        updateDOM();
+      });
+
+      bindSegmented('arrivalGroup', (btn) => {
+        state.arrivalMode = btn.dataset.arrival;
+      });
+
+      bindSegmented('chartModeGroup', (btn) => {
+        state.chartMode = btn.dataset.mode;
+        document.getElementById('ingressLegendItem').style.display =
+          state.chartMode === 'throughput' ? 'inline-flex' : 'none';
+      });
+      document.getElementById('ingressLegendItem').style.display = 'none';
+
+      bindSegmented('traceFilterGroup', (btn) => {
+        state.traceFilter = btn.dataset.filter;
+        renderTraceTable();
+      });
+
+      // Chart hover interaction
+      const chartCanvas = document.getElementById('telemetryChart');
+      const defaultReadoutHTML = document.getElementById('chartReadout').innerHTML;
+
+      chartCanvas.addEventListener('mousemove', (e) => {
+        const rect = chartCanvas.getBoundingClientRect();
+        state.chartHoverX = e.clientX - rect.left;
+      });
+
+      chartCanvas.addEventListener('mouseleave', () => {
+        state.chartHoverX = null;
+        document.getElementById('chartReadout').innerHTML = defaultReadoutHTML;
+      });
+
+      // Keyboard shortcuts (Space: pause, B: burst, R: reset)
+      window.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          toggleRunning();
+        } else if (e.key === 'b' || e.key === 'B') {
+          e.preventDefault();
+          triggerBurst();
+        } else if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          resetAll();
+        }
+      });
+
+      // ============================================================
+      // Warmup Pre-fill (~12s baseline + one demonstration +45 burst
+      // so the chart, water levels, and divergence ledger immediately
+      // showcase real Token Bucket vs Sliding Window Log behavior)
+      // ============================================================
+      function warmup() {
+        const step = 0.02;
+        for (let i = 0; i < 600; i++) {
+          if (i === 380) {
+            // Schedule a clean initial +45 burst at t = 7.6s
+            const start = state.simTimeMs;
+            const count = 45;
+            const spreadMs = 175;
+            for (let k = 0; k < count; k++) {
+              state.pendingBurst.push(start + (k / (count - 1)) * spreadMs);
+            }
+            state.burstEvents.push({ timeMs: start, size: count });
+          }
+          stepSimulation(step);
+        }
+        renderTraceTable();
+        updateDOM();
+      }
+
+      // ============================================================
+      // Main Animation Loop
+      // ============================================================
+      let lastFrameTs = performance.now();
+      let lastDomUpdateTs = 0;
+
+      function frame(nowTs) {
+        const rawDt = (nowTs - lastFrameTs) / 1000;
+        lastFrameTs = nowTs;
+        const dt = Math.min(0.05, Math.max(0, rawDt));
+
+        if (state.running) {
+          stepSimulation(dt);
+        }
+
+        renderTokenBucketCanvas();
+        renderSlidingWindowCanvas();
+        renderTelemetryChart();
+
+        if (nowTs - lastDomUpdateTs >= 85) {
+          lastDomUpdateTs = nowTs;
+          updateDOM();
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      warmup();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

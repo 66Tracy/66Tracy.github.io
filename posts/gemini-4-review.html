@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="从 Gemini 4 的发布历程，到游戏复刻、业务汇报、前端交互、源码交接与近十小时的内核升级实测。">
+  <title>Gemini重回御三家王座，多case实测结论：持平甚至超越Astra | Chen Xi</title>
+  <style>
+    :root { color-scheme: light; --ink: #292f35; --blue: #003366; --muted: #53616d; --rule: #d9e2eb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: white; color: var(--ink); font: 17px/1.85 Charter, Georgia, "Songti SC", "Noto Serif CJK SC", serif; overflow-wrap: break-word; }
+    main { max-width: 846px; margin: 0 auto; padding: 36px 28px 64px; }
+    .site-nav { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 10px; border-bottom: 2px solid var(--blue); }
+    .site-nav a { color: var(--blue); text-decoration: none; }
+    .site-nav a:hover { text-decoration: underline; }
+    .site-nav .logo { font-size: 1.45rem; font-weight: bold; }
+    header { padding-top: 24px; margin-bottom: 24px; }
+    h1, h2, h3 { color: var(--blue); line-height: 1.45; text-wrap: balance; }
+    h1 { margin: 0 0 10px; font-size: clamp(1.75rem, 4.7vw, 2.55rem); }
+    h2 { margin: 1.65em 0 .5em; font-size: 1.45rem; }
+    h3 { margin: 1.6em 0 .4em; font-size: 1.22rem; }
+    p { margin: .78em 0; }
+    header p, figcaption, .source { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    header p, .source, figcaption { font-size: .87rem; color: var(--muted); }
+    .lead { font-size: 1.1em; }
+    a { color: #174f7e; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+    a:hover { color: #0066a8; }
+    a:focus-visible { outline: 2px solid #246498; outline-offset: 3px; }
+    .criteria { margin: .8em 0 1em; padding-inline-start: 1.65em; }
+    .criteria li { padding-left: .2em; }
+    .criteria li::marker { color: var(--blue); font-variant-numeric: tabular-nums; }
+    figure { margin: 0; }
+    figure img, video { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 3px; }
+    video { aspect-ratio: 16 / 9; background: #151a1d; }
+    figure > a { display: block; cursor: zoom-in; }
+    figcaption { margin-top: .45em; line-height: 1.55; }
+    .comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 1.05em 0 1.35em; }
+    .reference { margin: 1em 0; }
+    .model-figure { width: 50%; margin-inline: auto; }
+    .opening-figure { max-width: 640px; margin: 1.2em auto 1.45em; }
+    @media (max-width: 660px) {
+      main { padding: 22px 18px 44px; }
+      body { font-size: 16px; }
+      header { padding-top: 18px; }
+      .comparison { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    }
+    @media print {
+      main { max-width: none; padding: 0; }
+      body { font-size: 10.5pt; line-height: 1.6; }
+      h2, h3 { break-after: avoid; }
+      figure { break-inside: avoid; }
+      .comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+#gemini-timeline{margin:0;color:var(--foreground,#172338);font:15px/1.45 system-ui,"Microsoft YaHei",sans-serif}
+#gemini-timeline figure{margin:0;padding:10px 12px 4px}
+#gemini-timeline figcaption{font-weight:700;font-size:18px;margin-bottom:14px}
+#gemini-timeline ol{list-style:none;margin:0;padding:0}
+#gemini-timeline li{display:grid;grid-template-columns:1.25rem minmax(0,1fr);column-gap:.7rem;position:relative;padding-bottom:12px}
+#gemini-timeline li:not(:last-child)::after{content:"";position:absolute;top:.7rem;bottom:-.7rem;left:calc(.625rem - 1px);width:2px;background:var(--border,#cad4e3);z-index:0}
+#gemini-timeline .mark{width:1.25rem;height:1.25rem;margin-top:.075rem;position:relative;z-index:1;color:var(--ink)}
+#gemini-timeline .event{display:grid;grid-template-columns:6.1rem minmax(0,1fr);gap:0 .65rem}
+#gemini-timeline time{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:650}
+#gemini-timeline p{margin:1px 0 0;color:var(--muted-foreground,#4a566a);font-size:.9em}
+@media(max-width:450px){#gemini-timeline .event{grid-template-columns:minmax(0,1fr)}
+#gemini-timeline time{font-size:.86em}}
+
+
+    .title-line { display: block; }
+    .title-part { display: inline-block; }
+    .refs { margin-inline-start: .17em; white-space: nowrap; font: 0.66em/1 system-ui, sans-serif; }
+    .refs a { color: #526f80; text-decoration: none; }
+    .refs a:hover { text-decoration: underline; }
+    #gemini-timeline { margin: 1.25em 0 1.4em; padding: 12px 12px 6px; background: #f6f8fa; border-left: 3px solid #9ab2c5; }
+    #gemini-timeline figcaption { color: var(--blue); }
+    .web-video { aspect-ratio: 4 / 3; object-fit: contain; }
+    .carbon-proof { max-width: 720px; margin: 1em auto 1.25em; }
+    .sources { margin-top: 2.6em; padding-top: .8em; border-top: 1px solid var(--rule); }
+    .sources h2 { margin: .2em 0 .5em; font-size: 1.1rem; }
+    .sources ol { margin: 0; padding-left: 1.6em; font: .86rem/1.8 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--muted); }
+    .sources li:target { background: #edf2f5; }
+    @media (min-width: 1050px) { .comparison { margin-inline: -64px; } }
+    @media print { .comparison { margin-inline: 0; } }
+  </style>
+</head>
+<body>
+  <main>
+    <nav class="site-nav" aria-label="网站导航">
+      <a class="logo" href="../index.html" lang="en">Chen Xi</a>
+      <a href="../index.html">返回首页</a>
+    </nav>
+    <article>
+      <header>
+  <h1><span class="title-line">Gemini重回御三家王座，</span><span class="title-line"><span class="title-part">多case实测结论：</span><span class="title-part">持平甚至超越Astra</span></span></h1>
+  <p>陈禧 · <time datetime="2026-12-01">2026 年 12 月 1 日</time></p>
+</header>
+<p class="lead">2026 年 2 月 19 日，Google 发布了 Gemini 3.1 Pro。复杂推理能力的提升，也延续了外界对 Google 下一代模型的期待。可到了夏天，等着旗舰模型发布的人，却接连等来了几条离职消息。<sup class="refs"><a href="#ref-1" aria-label="来源 1">[1]</a></sup></p>
+<p>6 月，Gemini 的联合负责人 Noam Shazeer 转投 OpenAI，AlphaFold 的核心研究者 John Jumper 也宣布加入 Anthropic。到了 8 月，哈撒比斯交出 DeepMind 的日常管理职责，转任董事长及 Alphabet 首席科学家，由 Koray Kavukcuoglu 接棒。Jeff Dean 的离开，又让这轮调整增添了几分不确定性。<sup class="refs"><a href="#ref-2" aria-label="来源 2">[2]</a></sup></p>
+<figure class="reference opening-figure">
+  <a href="assets/gemini-4-review/google-lead-2026-08.png"><img src="assets/gemini-4-review/google-lead-2026-08.png" width="1452" height="1094" alt="Google 官方人事公告《The next chapter of our AI momentum》，宣布哈撒比斯与 Koray 的新分工"></a>
+  <figcaption>Google 8 月 5 日人事公告的标题截图与哈撒比斯员工信摘录。<a href="https://blog.google/company-news/inside-google/message-ceo/next-chapter-ai-momentum/">公告原文</a></figcaption>
+</figure>
+<p>产品延期、人才流动、管理层交接，一连串消息叠加在一起，甚至让人怀疑，那个坐拥人才、算力和研究积累的 Google，是否已经放弃了对 AGI 的追逐。</p>
+<p>然而，仅仅几个月后，故事就出现了转折。Gemini 4 系列接连登场，重新站到了前沿模型的竞争中心。以 11 月 18 日发布时的 Artificial Analysis 评测为例，Neon 在最高推理档位下的综合指数排名第三，排在 GPT-6.2 Astra 和 Claude Fable 5.2 之后。至少从这个截面看，Gemini 已经重新进入了最值得关注的那一组模型。<sup class="refs"><a href="#ref-3" aria-label="来源 3">[3]</a> <a href="#ref-4" aria-label="来源 4">[4]</a></sup></p>
+<p>而在我们的实测中，更值得关注的变化发生在具体使用体验上：<strong>以往令人诟病的 Coding 和长程任务能力，出现了足以让人重新评估它的进步。</strong></p>
+<p>我之所以想写这篇，是因为这轮更新与不少人对 Gemini 的印象之间，已经隔了整整一代模型。为此，我请两位朋友拿手头熟悉的工作试了一轮。先给出我们的阶段性判断：<strong>在这次覆盖的任务里，Gemini 已经回到了可以与 Astra 正面比较的第一梯队。在前端交互、两页业务汇报和 2D 游戏复刻上，我们甚至更愿意用 Gemini 交出来的那一版。</strong></p>
+<h2>一、回头看，Gemini 的回归早有伏笔</h2>
+<p>如果把注意力从人事新闻移到模型发布记录上，会看到另一条值得关注的时间线。</p>
+<p>从夏季开始，Google 持续更新 Flash 系列，随后又密集推出 Gemini 4 的不同型号。<sup class="refs"><a href="#ref-5" aria-label="来源 5">[5]</a></sup></p>
+<div id="gemini-timeline" class="timeline-embed"><figure aria-labelledby="timeline-title"><figcaption id="timeline-title">2026 年 Gemini 主要发布节点</figcaption><ol><li style="--ink:#2563eb"><svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.8" fill="currentColor"/></svg><div class="event"><time datetime="2026-07-21">7 月 21 日</time><div><strong>Gemini 3.6 Flash</strong><p>发布</p></div></div></li>
+<li style="--ink:#2563eb"><svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.8" fill="currentColor"/></svg><div class="event"><time datetime="2026-08-13">8 月 13 日</time><div><strong>Gemini 3.7 Flash</strong><p>发布</p></div></div></li>
+<li style="--ink:#2563eb"><svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.8" fill="currentColor"/></svg><div class="event"><time datetime="2026-09-02">9 月 2 日</time><div><strong>Gemini 3.8 Flash 与 3.8 Flash Cyber</strong><p>发布</p></div></div></li>
+<li style="--ink:#7c3aed"><svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.8" fill="currentColor"/></svg><div class="event"><time datetime="2026-09-30">9 月 30 日</time><div><strong>Gemini 4 Argon</strong><p>受限发布</p></div></div></li>
+<li style="--ink:#7c3aed"><svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4 16 10 10 16 4 10Z" fill="currentColor"/></svg><div class="event"><time datetime="2026-10-13">10 月 13 日</time><div><strong>Gemini 4 Argon</strong><p>向开发者、企业和付费用户扩大开放。</p></div></div></li>
+<li style="--ink:#c2410c"><svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.8" fill="currentColor"/></svg><div class="event"><time datetime="2026-10-28">10 月 28 日</time><div><strong>Gemini 4 Carbon</strong><p>受限发布</p></div></div></li>
+<li style="--ink:#c2410c"><svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4 16 10 10 16 4 10Z" fill="currentColor"/></svg><div class="event"><time datetime="2026-11-10">11 月 10 日</time><div><strong>Gemini 4 Carbon</strong><p>向开发者、企业及相应订阅用户开放。</p></div></div></li>
+<li style="--ink:#047857"><svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.8" fill="currentColor"/></svg><div class="event"><time datetime="2026-11-12">11 月 12 日</time><div><strong>Gemini 4 Hydrogen</strong><p>发布</p></div></div></li>
+<li style="--ink:#be185d"><svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.8" fill="currentColor"/></svg><div class="event"><time datetime="2026-11-18">11 月 18 日</time><div><strong>Gemini 4 Neon</strong><p>发布，同步提供公开 API 和付费订阅访问渠道。</p></div></div></li>
+</ol></figure></div>
+<p>这份记录背后，其实还有一条更明确的研发线索。</p>
+<p>早在 7 月 21 日，Google 就已经公开表示，面向 Gemini 4 的大规模预训练正在进行。到了 8 月的 3.7 Flash 公告，Google 又明确提到，这次升级来自开发者反馈与算法创新，相关进展也会被带入后续模型。在第二季度财报电话会上，Pichai 也直接谈到了两条并行路线：持续改进 Flash 的编码与 Agent 能力，同时投入 Gemini 4，并逐步形成接近每月发布的节奏。<sup class="refs"><a href="#ref-6" aria-label="来源 6">[6]</a> <a href="#ref-7" aria-label="来源 7">[7]</a></sup></p>
+<p>把这些信息放在一起，我更倾向于这样的理解：<strong>Flash 承担了快速迭代、验证改进和吸收反馈的角色。Gemini 4 则承载着下一代前沿模型的研发投入。</strong></p>
+<h2>二、从 Argon 到 Neon，四个元素名背后的产品分工</h2>
+<p>这一轮命名从 Pro、Flash 换成了一串元素名，确实容易让人看得有些迷糊。按使用场景梳理，会清楚很多。</p>
+<p>Argon 是 Gemini 4 的首发型号。后来的三款里，Carbon 偏复杂工程和长程推理，Hydrogen 看重响应速度，Neon 则兼顾日常编码、分析所需的深度与效率。下图中的 GPT 对照，主要帮助理解产品定位。具体能力仍需要放到同一任务和测试条件下比较。<sup class="refs"><a href="#ref-3" aria-label="来源 3">[3]</a> <a href="#ref-8" aria-label="来源 8">[8]</a></sup></p>
+<figure class="reference model-figure">
+  <a href="assets/gemini-4-review/gemini-model-roles.svg"><img src="assets/gemini-4-review/gemini-model-roles.svg" width="680" height="456" alt="Argon 是 Gemini 4 的首发型号。按任务用途，Carbon 与 GPT-6.2 Astra 均偏复杂工程，Neon 与 GPT-6.2 Sol 偏日常编码分析，Hydrogen 与 GPT-6 Luna 偏快速高频任务。"></a>
+</figure>
+<p>其中，Neon 尤其值得关注。根据 Google 公布的评测，它在长上下文图遍历、业务自动化和部分编码任务上，取得了高于 GPT-6.2 Sol 的成绩。当然，这些结果对应具体基准、推理设置和运行框架，仍需要通过真实任务确认其适用范围。<sup class="refs"><a href="#ref-3" aria-label="来源 3">[3]</a></sup></p>
+<p>API 成本也有一个容易忽略的细节。按标准费率，GPT-6.2 Sol 在较短上下文下更便宜。当输入超过 272K tokens、触发其长上下文费率后，Neon 的未缓存输入单价更低，输出单价则持平。最终花费还要结合实际 token 用量与缓存情况来看。<sup class="refs"><a href="#ref-3" aria-label="来源 3">[3]</a> <a href="#ref-9" aria-label="来源 9">[9]</a></sup></p>
+<h2>三、多 Case 实测，从榜单上的名次到手里的交付物</h2>
+<p>对于日常使用，我们更关心的是模型能不能把事情做完：理解需求后能否采取正确行动，遇到错误能否调整方向，任务拉长之后是否还记得最初的目标，以及最终交付是否经得起检查。</p>
+<p>这轮选题沿着六个维度展开。</p>
+<ol class="criteria">
+  <li><strong>前端能力</strong>　点下一个按钮，看界面能否交代清楚刚才发生了什么。</li>
+  <li><strong>后端能力</strong>　改完接口，检查数据是否正确、旧调用能否继续工作。</li>
+  <li><strong>长程任务的自主性和稳定性</strong>　看模型遇到失败能否自行恢复，以及跑到最后还记不记得最初的要求。</li>
+  <li><strong>表达解释力</strong>　把讲解交给刚接手项目的人，看他能否顺着图和文字找到对应的代码。</li>
+  <li><strong>2D 与 3D 空间构筑</strong>　看角色动作能否衔接，物体在换视角或发生碰撞时能否维持合理的位置关系。</li>
+  <li><strong>Office 能力，尤其是 PPT</strong>　关掉聊天窗口，看幻灯片上的数字、结论和版式能否直接用于汇报。</li>
+</ol>
+<p>wzx 负责游戏复刻。czj 在同一个 T3 环境里给 Neon 和 Astra 出了三道相同的题，双方都用 high 推理档。他还补了一份 Carbon 升级大型代码仓库的亲历记录。</p>
+<section id="game">
+  <h3>2D 游戏复刻，差别藏在挥竿的一瞬</h3>
+  <p>wzx 做游戏，他对模型的期待很直接。给一段游戏视频，希望模型看完就能复刻出一个能玩的版本。这次给的是一段钓鱼游戏，角色由模型自己生图，再用 JavaScript 绘图库把人物、鱼竿和动作接起来。这让我想起那道“鹈鹕骑自行车”的题。鸟和车都画出来了，最后还得看脚踩不踩得到踏板。<sup class="refs"><a href="#ref-10" aria-label="来源 10">[10]</a></sup></p>
+  <div class="comparison">
+            <figure>
+              <video controls playsinline preload="none" poster="assets/gemini-4-review/game-01.jpg" src="assets/gemini-4-review/game-01.mp4" aria-label="录像一，观察释放技能时的人物动作" width="1280" height="720"></video>
+              <figcaption><a href="assets/gemini-4-review/game-01.mp4">录像 1</a> · 看到约 4 秒，留意放技能时突然切换的人物贴图。</figcaption>
+            </figure>
+            <figure>
+              <video controls playsinline preload="none" poster="assets/gemini-4-review/game-02.jpg" src="assets/gemini-4-review/game-02.mp4" aria-label="录像二，观察同一技能的手臂和鱼竿" width="1280" height="720"></video>
+              <figcaption><a href="assets/gemini-4-review/game-02.mp4">录像 2</a> · 同一招，顺着手臂看鱼竿怎么动。</figcaption>
+            </figure>
+          </div>
+  <p>把两段录像都放到第 4 秒，盯住钓鱼人放“太极钓法”时的手。第一段里人物突然换了一张贴图，动作和表情一起跳了过去。第二段画得朴素，手臂带着鱼竿转过去，前一个姿势接得上下一个。按 wzx 的体验，Astra 吃亏就在动作衔接，<strong>Gemini 4 的首版已经能当 2D 原型用</strong>，离还原原片的画风还有距离。两段附件沿用原记录的编号。这次看到的是平面动画，3D 场景里的碰撞与受力留到后续再测。</p>
+</section>
+<section id="slides">
+  <h3>两页业务汇报，Neon 把三条结论留在了幻灯片上</h3>
+  <p>czj 找了一张 2025 年香港住宅买卖合约登记统计表，让两边各做两页可编辑的中文 PPT。听众是业务负责人，要求讲清登记趋势、价位结构和第四季度的变化，再提炼三条有数据支撑的结论。打开两份成品，从第一页顺着往下看。</p>
+  <div class="comparison">
+            <figure>
+              <a href="assets/gemini-4-review/ppt-astra-both.png"><img src="assets/gemini-4-review/ppt-astra-both.png" width="2200" height="2488" alt="Astra 全部两页，上页展示月度登记趋势，下页用价位表分析四季度增量。" loading="lazy"></a>
+              <figcaption><strong>Astra</strong> · 两页原稿，LibreOffice 渲染。第二页表格末列是各价位段的净增减。 <a href="assets/gemini-4-review/housing-2025-astra.pptx">看两页原稿</a></figcaption>
+            </figure>
+            <figure>
+              <a href="assets/gemini-4-review/ppt-neon-both.png"><img src="assets/gemini-4-review/ppt-neon-both.png" width="2200" height="2496" alt="Neon 全部两页，上页展示全年趋势与价位结构，下页在两幅图表下列出三条核心结论。" loading="lazy"></a>
+              <figcaption><strong>Gemini 4 Neon</strong> · 两页原稿，Quick Look 渲染。第二页下方是编号 01 至 03 的三条结论。 <a href="assets/gemini-4-review/housing-2025-neon.pptx">看两页原稿</a></figcaption>
+            </figure>
+          </div>
+  <p>两边都算出第四季度比第三季度多登记 485 宗。Astra 还算出其中 409 宗落在 600 万至不足 1,000 万港元这一档，表做得很清楚。只是三条结论列得最齐的地方在聊天回复里。<strong>Neon 在第二页单列三条判断，每条下面都跟着数字和业务启示。</strong>要拿去开会，我们更喜欢 Neon 的内容和编排。czj 也挑出一个小瑕疵。在他看的 Quick Look 预览里，第二页右图有几个价位标签挤到了一起。</p>
+</section>
+<section id="frontend">
+  <h3>前端交互，同屏追踪一百个请求的去向</h3>
+  <p>这一题只许交一个 HTML 文件。让同一批请求分别经过令牌桶和滑动窗口两种限流算法，读者可以调流量、改桶容量，再一次塞进 100 个请求，看哪些放行、哪些排队、哪些被拒绝（HTTP 429）。下面两段都是原网页的操作录像，起始参数同为每秒 35 个请求、桶容量 24。</p>
+  <div class="comparison">
+            <figure>
+              <video class="web-video" controls playsinline muted loop preload="metadata" width="1200" height="900" poster="assets/gemini-4-review/web-ratelab.png" src="assets/gemini-4-review/web-ratelab-demo.mp4" aria-label="RateLab 的请求流和通过率"></video>
+              <figcaption><strong>RateLab</strong> · 点击洪峰，观察两条通过率曲线。 <a href="assets/gemini-4-review/ratelab.html">打开操作</a></figcaption>
+            </figure>
+            <figure>
+              <video class="web-video" controls playsinline muted loop preload="metadata" width="1200" height="900" poster="assets/gemini-4-review/web-bench.png" src="assets/gemini-4-review/web-bench-demo.mp4" aria-label="对比压测台的突发流量和仅看分歧操作"></video>
+              <figcaption><strong>实时对比压测台</strong> · 点“仅看分歧”，跟踪同一条请求。 <a href="assets/gemini-4-review/rate-limiter-bench.html">打开操作</a></figcaption>
+            </figure>
+          </div>
+  <p>按下洪峰，两版的拒绝计数都会上升。RateLab 可以并排看两条通过率曲线，另一版还可以点“仅看分歧”，挑出同一个请求在两种算法下得到不同结果的那一刻。czj 两份都用过，更愿意留下 Neon，理由是界面好看，信息也更好读。这一轮 Astra 用了 3 分 31 秒，Neon 用了 8 分 06 秒。录像按原网页标题标注。</p>
+</section>
+<section id="explain">
+  <h3>源码交接，Astra 顺着命令讲，Neon 摊开架构讲</h3>
+  <p>同一段 Codex 工具权限审核源码，怎么讲给刚入职的高级工程师听？Astra 选了一条创建文件的命令。第一次审核允许它在沙箱里执行，第二次申请扩大权限，同一条命令就得重新送审。Neon 先画出执行、审核和上下文管理各由谁负责，再给出一条顺着源码读下去的路线。</p>
+  <div class="comparison">
+            <figure>
+              <a href="assets/gemini-4-review/guardian-astra.png"><img src="assets/gemini-4-review/guardian-astra.png" width="1452" height="1198" alt="Astra 的工具审批流程图，从动作请求一路看到审核与执行" loading="lazy"></a>
+              <figcaption>Astra 的流程图，可以沿着一次请求往下读。</figcaption>
+            </figure>
+            <figure>
+              <a href="assets/gemini-4-review/explain-architecture.png"><img src="assets/gemini-4-review/explain-architecture.png" width="1200" height="1005" alt="Neon 原始 HTML 中的架构总览，按模块列出职责和连接" loading="lazy"></a>
+              <figcaption>Neon 的模块总览。 <a href="assets/gemini-4-review/codex-guardian-architecture.html">打开完整讲解图</a></figcaption>
+            </figure>
+          </div>
+  <p>czj 初看更喜欢 Neon 的图和文字。我还没逐条核对源码，先把两种讲法放在这里。等新同事能合上图，自己找到“哪一处决定要重新送审”对应的代码，这道表达题才算验收完。</p>
+</section>
+<section id="carbon">
+  <h3>近十小时独立开发，Carbon 在三十万行代码里升级内核</h3>
+  <p>czj 补充的这个例子，把任务一下子拉长了。他手里有一个约 30 万行代码的 Agent 项目，要升级 DSH 内核。运行时、上下文扩展和执行轨迹查看器都得随之调整。动手之前，Carbon 先问了 10 个问题。czj 逐一答完，余下的工作交给它自己跑。</p>
+  <figure class="reference carbon-proof">
+    <a href="assets/gemini-4-review/newcase-carbon-ci.png"><img src="assets/gemini-4-review/newcase-carbon-ci.png" width="1480" height="645" loading="lazy" alt="Carbon High 工作记录节选，界面显示 9 小时 48 分 44 秒、创建 PR 和 CI 检查通过"></a>
+    <figcaption>czj 的任务记录节选。界面显示一段工作用时 9 小时 48 分 44 秒，随后收到 CI 检查通过的回执。</figcaption>
+  </figure>
+  <p>最后，Carbon High 创建了 PR，远端 CI 通过，合并留给人来做。按 czj 自己的验收，这次升级<strong>一遍过，要求保留的能力都在</strong>。他以前也用 GPT-6 Astra 做过同类大重构，往往要等用户真正用起来，再来回修几轮。两次改动来自不同任务，这里记录的是同一个工程师的使用经验。</p>
+  <p>如果把 czj 平时用 Carbon 的感受也算进来，他最看重的是交付完整。页面少了毛坯感，图能说明模块的关系，沟通需求也顺一些。不过，偶尔还是会看见模型在按钮旁写上一段话，替本该一眼能懂的交互作解释。</p>
+  <p>最明显的代价是慢。czj 在 Antigravity 的运行记录里看到，改一个已有大文件，Agent 有时会把整份文件重写一遍。他另外记下 1,452 次系统提醒，其中有 10 次伴随工具调用出错、需要重跑。这些都是执行过程里看得见的耗时。至于慢多少来自模型的输出速度，多少来自工具调度，还要单独计时。</p>
+</section>
+<p>回到标题里的“持平甚至超越”。在两页 PPT 里，Astra 和 Neon 都找准了第四季度的增量，Neon 把结论放在了负责人一眼能找到的位置。限流页面上，czj 愿意为可读性多等几分钟。到了近十小时的内核升级，Carbon 给出了另一份值得跟进的结果。再往前一步，长程任务能以多高的概率一次交付，还得拿同一个仓库继续测。</p>
+<p>这些案例也给我们留下了一个值得继续追问的问题：当模型已经能完成越来越复杂的软件工程任务时，它能在 AI 系统自身的研发中承担多少工作？</p>
+<p>我们手上的 Agent 记忆系统，是一个可以把这个问题落到实处的案例。在展开之前，先看一下近期被反复提及的 RSI。</p>
+<h2>四、从 Gemini 变强，到 Gemini 参与研发下一代 Gemini</h2>
+<p>围绕这一轮能力提升，一个很有吸引力的问题是：Google 是否已经开始通过 AI，加速下一代 AI 的研发？</p>
+<p>11 月 19 日，Google DeepMind 发布了 Hannah Fry 与 Koray Kavukcuoglu 的访谈，其中专门讨论了递归自改进，也就是 RSI（Recursive Self-Improvement）。结合访谈内容，有几个层次值得分开理解。<sup class="refs"><a href="#ref-11" aria-label="来源 11">[11]</a></sup></p>
+<p><strong>首先，完整的研发闭环仍有相当高的门槛。</strong> 它涉及提出假设、设计实验、理解数据、分析结果，以及训练和评估下一代模型。按 Koray 的说法，要把这一整套过程交给模型独立完成，还有一段距离。</p>
+<p><strong>其次，Gemini 已经深入参与下一代 Gemini 的研发。</strong> 当前模型可以承担其中一些环节，并已成为研发工作中的重要依赖。</p>
+<p><strong>更难的部分，是研究判断。</strong> 模型需要理解研究目标、实验的意义，以及结果究竟支持什么结论，才能决定下一步该往哪里走。</p>
+<p>Google 的官方安全报告也提供了一个相互印证的视角。团队访谈了 12 位参与前沿模型研发的负责人和研究者。他们的体感相当一致，明确、可验证的执行任务，自动化程度更高。开放式科学构思和长期研究判断，则仍然高度依赖人类。研究方向的选择、新实验的设计，以及复杂训练异常的诊断，仍需要研究人员深度参与。<sup class="refs"><a href="#ref-12" aria-label="来源 12">[12]</a></sup></p>
+<p>访谈里还有一个有意思的安全设计思路：Koray 强调，要谨慎避免对思维链的表达施加直接奖励，尽量保留可供观察的推理痕迹，以帮助发现问题。这里能看出团队对可监控性的重视。系统是否可控，还需要结合它实际采取的行动来检验。</p>
+<p>到了 11 月 29 日，Koray 在接受《金融时报》采访时，又进一步将近期能力进步与发布提速，同递归自改进方面的进展联系起来，同时强调继续保留人类监督。<sup class="refs"><a href="#ref-13" aria-label="来源 13">[13]</a></sup></p>
+<p>所以，目前更有依据的判断是：<strong>AI 已经在承担越来越多的 AI 研发工作，而完整、持续自我加速的闭环，仍需要更多证据来确认。</strong></p>
+
+<h2>五、下一轮验证，从 Agent 的记忆系统入手</h2>
+<p>我们在尝试让模型参与 Agent 框架的自改进时，观察到了一个很有意思的现象：Gemini 对记忆系统的理解与改动，颇有些“一针见血”的意味。</p>
+<p>后面补这一组更硬核的软件开发和长程测试时，我想把原始任务、代码差异和回归结果放在一起。先看旧版本在哪一步丢了用户早先的约定，再看模型改了哪段逻辑，最后换一道足够长的任务，验证同样的问题还会不会出现。</p>
+<p>这个案例最值得展开的，是模型从具体实现中识别设计问题、提出改进的过程。对于 Agent 系统而言，记忆机制会影响后续任务能够获得什么信息，也会影响系统如何利用过去的经验。对这类机制的改进，已经触及 Agent 本身的工作方式。</p>
+<p>当然，单个案例能直接说明的是：模型具备参与分析和改进 Agent 系统的能力。至于它能否利用改进后的系统，进一步提高后续改进的效率，并在不同任务中反复成立，还需要持续验证。</p>
+<p>这也给了“AI 参与 AI 研发”一个具体的检验办法。把修改前后的表现放回同一批任务里，我们就能检查这次工程改动究竟帮了多少忙。</p>
+<p>这也是这次实测让我觉得 Gemini 值得重新关注的原因：Coding 和长程任务能力的提升，既影响我们今天能把多少工作交给它，也可能影响未来 AI 系统本身会以怎样的速度被改进。</p>
+<p>如果你对 Gemini 的判断，仍然来自几个月前的一次使用体验，现在值得拿手边最熟悉、也最难的一个任务，再试一次。</p>
+<footer class="sources"><h2>参考资料</h2>
+<ol>
+  <li id="ref-1"><a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-1-pro/">Google｜Gemini 3.1 Pro 发布公告</a></li>
+  <li id="ref-2"><a href="https://www.fidelity.com/news/article/default/202606191624RTRSNEWSCOMBINED_L4N42R0PX_1">路透社｜6 月的两次离任</a> · <a href="https://blog.google/company-news/inside-google/message-ceo/next-chapter-ai-momentum/">Google｜8 月的 DeepMind 人事调整</a></li>
+  <li id="ref-3"><a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/">Google｜Gemini 4 Neon 发布公告、评测档位与 API 定价</a></li>
+  <li id="ref-4"><a href="https://artificialanalysis.ai/articles/gemini-4-neon-intelligence-gain">Artificial Analysis｜Neon 发布时的独立评测</a></li>
+  <li id="ref-5"><a href="https://deepmind.google/models/model-cards/">Google DeepMind｜Gemini 系列发布记录与模型卡</a></li>
+  <li id="ref-6"><a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-3-7-flash/">Google｜3.7 Flash 的迭代与开发者反馈</a></li>
+  <li id="ref-7"><a href="https://abc.xyz/investor/events/event-details/2026/2026-Q2-Earnings-Call-2026-GgTAq7Is0z/default.aspx">Alphabet｜2026 年第二季度财报电话会实录</a></li>
+  <li id="ref-8"><a href="https://developers.openai.com/api/docs/guides/model-selection">OpenAI｜GPT 型号的任务定位</a></li>
+  <li id="ref-9"><a href="https://developers.openai.com/api/docs/models/gpt-6.2-sol">OpenAI｜GPT-6.2 Sol 的标准费率与长上下文计费门槛</a></li>
+  <li id="ref-10"><a href="https://simonwillison.net/2024/oct/25/pelicans-on-a-bicycle/">Simon Willison｜最初的“鹈鹕骑自行车”测试</a></li>
+  <li id="ref-11"><a href="https://www.youtube.com/watch?v=FORdPIWOH5k">Google DeepMind｜Hannah Fry 与 Koray Kavukcuoglu 的访谈</a></li>
+  <li id="ref-12"><a href="https://storage.googleapis.com/deepmind-media/gemini/gemini_4_safety_report.pdf#page=77">Google DeepMind｜Gemini 4 Argon 安全报告中的研发人员访谈</a></li>
+  <li id="ref-13"><a href="https://www.ft.com/content/f39caa56-dcac-4a01-83d2-64979e5709b1">《金融时报》｜Koray 谈近期能力跃升与递归自改进</a></li>
+</ol>
+</footer>
+    </article>
+  </main>
+</body>
+</html>
