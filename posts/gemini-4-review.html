@@ -27,15 +27,24 @@
     a { color: #174f7e; text-decoration-thickness: 1px; text-underline-offset: .2em; }
     a:hover { color: #0066a8; }
     a:focus-visible { outline: 2px solid #246498; outline-offset: 3px; }
-    .criteria { list-style: none; margin: 1.1em 0 1.3em; padding: 0; }
-    .criteria li { margin: .85em 0; padding-left: .9em; border-left: 3px solid var(--accent); }
-    .criteria li:nth-child(1) { --accent: #386488; }
-    .criteria li:nth-child(2) { --accent: #397069; }
-    .criteria li:nth-child(3) { --accent: #91612e; }
-    .criteria li:nth-child(4) { --accent: #745c85; }
-    .criteria li:nth-child(5) { --accent: #80565c; }
-    .criteria .dimension { display: block; color: var(--accent); }
-    .case-label { margin-inline-end: .65em; color: var(--blue); }
+    .criteria {
+      width: min(100%, 44rem); margin: 1em auto; padding: .85rem 1.1rem;
+      list-style: none; background: #f5f7f8; border: 1px solid #d9e1e5; border-radius: 6px;
+      font-size: .95em; line-height: 1.65;
+    }
+    .criteria li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr); gap: .45em; }
+    .criteria li + li { margin-top: .5em; }
+    .criteria .emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
+    .criteria .dimension { margin-inline-end: .5em; }
+    .criteria .paired { white-space: nowrap; }
+    .case-study, .case-summary { margin-top: 2em; padding-top: 1.1em; border-top: 1px solid var(--rule); }
+    .case-study > h3, .case-summary > h3 { margin: 0 0 .8em; }
+    .case-details { margin: .7em 0 1em; padding-inline-start: 1.35em; list-style-type: disc; }
+    .case-details li { padding-inline-start: .15em; }
+    .case-details li + li { margin-top: .75em; }
+    .case-details li::marker { color: #111; font-size: .8em; }
+    .case-label { display: block; color: #111; line-height: 1.6; }
+    .case-result { color: #a5282a; }
     figure { margin: 0; }
     figure img, video { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 3px; }
     video { aspect-ratio: 16 / 9; background: #151a1d; }
@@ -146,21 +155,24 @@
     <tr><th scope="row">快速响应、高频任务</th><td>Hydrogen</td><td>GPT-6 Luna</td></tr>
   </tbody>
 </table>
+<section aria-labelledby="case-tests">
 <h2 id="case-tests">二、多Case实测：模型的实际体验如何？</h2>
 <p>本次测评，并不是一次完全严谨的 benchmark 评测，而是我们在上手体验 Gemini 后有了一些惊喜，遂围绕我们关注的一些核心维度，找了一些日用场景进行评测。这轮选题沿着六个维度展开：</p>
-<ul class="criteria">
-  <li><strong class="dimension">表达解释能力</strong>现代 AI 有一个弊端，特别是 Astra，<strong>不讲人话</strong>。而日常工作交接、代码解读、项目探索等等，都需要有清晰的表达能力。所以我们把这个子项也列入一个重点考察维度。</li>
-  <li><strong class="dimension">前端能力 / 后端能力</strong>顾名思义，不多赘述。</li>
-  <li><strong class="dimension">Office 能力（重点是 PPT）</strong>打工人的救命稻草。给出一份数据扎实、排版工整的 PPT，能减轻我们很大的日常负担。</li>
-  <li><strong class="dimension">长程任务的自主性与稳定性</strong>这个能力可能属于重中之重。当我们交给一个 Agent 一个模糊的指令时，Agent 能否在长时间的运行中考虑到所有变量，自闭环测验，最终给我们一个满意的验收结果，这很重要。</li>
-  <li><strong class="dimension">2D 与 3D 空间构筑能力</strong>网上大家热衷测评的“鹈鹕测试”，其实就是考验模型使用前端元素构筑物理交互关系的空间能力。差的模型可能构筑的物理关系是错乱的。这在游戏开发领域是很重要的子项。<sup class="refs"><a href="#ref-10" aria-label="来源 10">[10]</a></sup></li>
+<ul class="criteria" aria-label="六个测评维度">
+  <li><span class="emoji" aria-hidden="true">💬</span><span><strong class="dimension">表达解释能力</strong>现代 AI 有一个弊端，特别是 Astra，<strong>不讲人话</strong>。而日常工作交接、代码解读、项目探索等等，都需要有清晰的表达能力。所以我们把这个子项也列入一个重点考察维度。</span></li>
+  <li><span class="emoji" aria-hidden="true">🖥️</span><span><strong class="dimension">前端能力 / <span class="paired"><span class="emoji" aria-hidden="true">⚙️</span> 后端能力</span></strong>顾名思义，不多赘述。</span></li>
+  <li><span class="emoji" aria-hidden="true">📊</span><span><strong class="dimension">Office 能力（重点是 PPT）</strong>打工人的救命稻草。给出一份数据扎实、排版工整的 PPT，能减轻我们很大的日常负担。</span></li>
+  <li><span class="emoji" aria-hidden="true">⏱️</span><span><strong class="dimension">长程任务的自主性与稳定性</strong>这个能力可能属于重中之重。当我们交给一个 Agent 一个模糊的指令时，Agent 能否在长时间的运行中考虑到所有变量，自闭环测验，最终给我们一个满意的验收结果，这很重要。</span></li>
+  <li><span class="emoji" aria-hidden="true">🧊</span><span><strong class="dimension">2D 与 3D 空间构筑能力</strong>网上大家热衷测评的“鹈鹕测试”，其实就是考验模型使用前端元素构筑物理交互关系的空间能力。差的模型可能构筑的物理关系是错乱的。这在游戏开发领域是很重要的子项。<sup class="refs"><a href="#ref-10" aria-label="来源 10">[10]</a></sup></span></li>
 </ul>
-<p>游戏复刻由 wzx 来测。梓健在同一个 T3 环境里把源码交接、前端和 PPT 三道题分别交给 Astra 和 Neon，两边都用 high 推理档。他还补了一份用 Carbon 升级大型代码仓库的亲历记录。</p>
-<section id="explain">
-  <h3>源码交接场景</h3>
-  <p><strong class="case-label">场景核心需求</strong>主要考验模型的理解与表达沟通能力。当我们给它一段源码，它怎么能正确理解，再给人讲清楚？所以，我们让两个 Agent 分别深入阅读当前仓库中关于 Codex 的 auto 工具权限审核的相关源码。然后用一个简单的 prompt 让它们交付绘图：“请像给新入职的高级工程师一样画个图给我讲解它的整体设计和核心机制”。</p>
-  <p><strong class="case-label">测试结论</strong><strong>Neon 优于 Astra。</strong></p>
-  <p><strong class="case-label">解析</strong>两张图放在一起，我们更喜欢 Neon 交付的版本。Astra 用一条创建文件的命令串起审核流程。Neon 把执行、审核和上下文管理各由谁负责画在一张图里，刚接手项目的人一眼就能找到自己想看的模块。</p>
+<p>对比使用模型原生的框架，Codex + GPT，Antigravity + Gemini。</p>
+<section id="explain" class="case-study">
+  <h3>2.1 源码交接场景</h3>
+  <ul class="case-details">
+    <li><strong class="case-label">场景核心需求</strong>主要考验模型的理解与表达沟通能力。当我们给它一段源码，它怎么能正确理解，再给人讲清楚？所以，我们让两个 Agent 分别深入阅读当前仓库中关于 Codex 的 auto 工具权限审核的相关源码。然后用一个简单的 prompt 让它们交付绘图：“请像给新入职的高级工程师一样画个图给我讲解它的整体设计和核心机制”。</li>
+    <li><strong class="case-label">测试结论</strong><strong class="case-result">Neon 优于 Astra。</strong></li>
+    <li><strong class="case-label">解析</strong>两张图放在一起，我们更喜欢 Neon 交付的版本。Astra 用一条创建文件的命令串起审核流程。Neon 把执行、审核和上下文管理各由谁负责画在一张图里，刚接手项目的人一眼就能找到自己想看的模块。</li>
+  </ul>
   <div class="comparison">
             <figure>
               <a href="assets/gemini-4-review/guardian-astra.png"><img src="assets/gemini-4-review/guardian-astra.png" width="1452" height="1198" alt="Astra 的工具审批流程图，从动作请求一路看到审核与执行" loading="lazy"></a>
@@ -172,11 +184,13 @@
             </figure>
           </div>
 </section>
-<section id="frontend">
-  <h3>前端交互场景</h3>
-  <p><strong class="case-label">场景核心需求</strong>这一题只许交一个 HTML 文件。让同一批请求分别经过令牌桶和滑动窗口两种限流算法，读者可以调流量、改桶容量，再一次塞进 100 个请求，看哪些放行、哪些排队、哪些被拒绝（HTTP 429）。我们想看模型能不能把两种算法的区别直观地呈现出来。下面两段都是原网页的操作录像，起始参数同为每秒 35 个请求、桶容量 24。</p>
-  <p><strong class="case-label">测试结论</strong><strong>整体持平，Neon 小优。</strong></p>
-  <p><strong class="case-label">解析</strong>整体上两边交付的内容差不多，点一下“突发洪峰”，都能看见请求怎么走、拒绝计数怎么涨。Neon 的界面更好读一些。耗时上，这一轮 Astra 用了 3 分 31 秒，Neon 用了 8 分 06 秒。</p>
+<section id="frontend" class="case-study">
+  <h3>2.2 前端交互场景</h3>
+  <ul class="case-details">
+    <li><strong class="case-label">场景核心需求</strong>这一题只许交一个 HTML 文件。让同一批请求分别经过令牌桶和滑动窗口两种限流算法，读者可以调流量、改桶容量，再一次塞进 100 个请求，看哪些放行、哪些排队、哪些被拒绝（HTTP 429）。我们想看模型能不能把两种算法的区别直观地呈现出来。下面两段都是原网页的操作录像，起始参数同为每秒 35 个请求、桶容量 24。</li>
+    <li><strong class="case-label">测试结论</strong>整体持平，<strong class="case-result">Neon 小优。</strong></li>
+    <li><strong class="case-label">解析</strong>整体上两边交付的内容差不多，点一下“突发洪峰”，都能看见请求怎么走、拒绝计数怎么涨。Neon 的界面更好读一些。耗时上，这一轮 Astra 用了 3 分 31 秒，Neon 用了 8 分 06 秒。</li>
+  </ul>
   <div class="comparison">
             <figure>
               <video class="web-video" controls playsinline muted loop preload="metadata" width="1200" height="900" poster="assets/gemini-4-review/web-ratelab.png" src="assets/gemini-4-review/web-ratelab-demo.mp4" aria-label="RateLab 的请求流和通过率"></video>
@@ -188,11 +202,13 @@
             </figure>
           </div>
 </section>
-<section id="slides">
-  <h3>根据 Excel 表绘制幻灯片场景</h3>
-  <p><strong class="case-label">场景核心需求</strong>日常我们有诸多数据需要总结汇报。直接将一个未处理的数据文档丢给模型，如果它可以自行分析数据并绘制 PPT 报告，能省下很多事情。许多 AI 做 PPT 有一个通病，界面美观，内容却过于简单，拿去汇报没什么信息量。这次给两边的是同一张 Excel 表，prompt 只有一句话：“请根据附件制作2页面向业务负责人的中文汇报PPT，概括2025年香港住宅买卖合约的登记趋势、价位结构和第四季度变化，提炼三条有数据支持的结论，输出可编辑的.pptx文件。”</p>
-  <p><strong class="case-label">测试结论</strong><strong>Neon 优于 Astra。</strong></p>
-  <p><strong class="case-label">解析</strong>Neon 给出的胶片数据详实，图表编排丰富。第二页右图有几处小字挤在了一起，但基本已经可用。Astra 这一版整体还是显得空。两边都算出第四季度比第三季度多登记 485 宗。Astra 还算出其中 409 宗落在 600 万至不足 1,000 万港元这一档，表做得很清楚。只是三条结论列得最齐的地方在聊天回复里。Neon 在第二页单列三条判断，每条下面都跟着数字和业务启示。两份可编辑的原稿都可以在图下下载。</p>
+<section id="slides" class="case-study">
+  <h3>2.3 根据 Excel 表绘制幻灯片场景</h3>
+  <ul class="case-details">
+    <li><strong class="case-label">场景核心需求</strong>日常我们有诸多数据需要总结汇报。直接将一个未处理的数据文档丢给模型，如果它可以自行分析数据并绘制 PPT 报告，能省下很多事情。许多 AI 做 PPT 有一个通病，界面美观，内容却过于简单，拿去汇报没什么信息量。这次给两边的是同一张 Excel 表，prompt 只有一句话：“请根据附件制作2页面向业务负责人的中文汇报PPT，概括2025年香港住宅买卖合约的登记趋势、价位结构和第四季度变化，提炼三条有数据支持的结论，输出可编辑的.pptx文件。”</li>
+    <li><strong class="case-label">测试结论</strong><strong class="case-result">Neon 优于 Astra。</strong></li>
+    <li><strong class="case-label">解析</strong>Neon 给出的胶片数据详实，图表编排丰富。第二页右图有几处小字挤在了一起，但基本已经可用。Astra 这一版整体还是显得空。两边都算出第四季度比第三季度多登记 485 宗。Astra 还算出其中 409 宗落在 600 万至不足 1,000 万港元这一档，表做得很清楚。只是三条结论列得最齐的地方在聊天回复里。Neon 在第二页单列三条判断，每条下面都跟着数字和业务启示。两份可编辑的原稿都可以在图下下载。</li>
+  </ul>
   <div class="comparison">
             <figure>
               <a href="assets/gemini-4-review/ppt-astra-both.png"><img src="assets/gemini-4-review/ppt-astra-both.png" width="2200" height="2488" alt="Astra 全部两页，上页展示月度登记趋势，下页用价位表分析四季度增量。" loading="lazy"></a>
@@ -204,11 +220,13 @@
             </figure>
           </div>
 </section>
-<section id="game">
-  <h3>2D 游戏复刻场景</h3>
-  <p><strong class="case-label">场景核心需求</strong>现代游戏日常开发的需求是，输入一个视频，让 Agent 自行理解并复刻出一款游戏。要求模型既有软件开发能力，也有视觉理解能力。最重要的是，交付的程序得有<strong>正确的物理空间关系</strong>。跟鹈鹕测试一个原理，鸟和车都画出来了，最后还得看脚踩不踩得到踏板。在游戏场景，错乱的空间关系会导致游戏直接不可用。贴图美观度交互一两轮就可以修改，一次性给出能用的程序才是核心生产力。</p>
-  <p><strong class="case-label">测试结论</strong><strong>Neon 优于 Astra。</strong></p>
-  <p><strong class="case-label">解析</strong>这次复刻的是一段钓鱼游戏。人物由模型生图，再用 JavaScript 绘图库接起动作。两段录像都看到第 4 秒，留意挥竿时的手臂：Astra 给出的版本会出现贴图跳变，手臂和鱼竿绑在一起转，动作衔接不流畅，过程很不稳定。Neon 给出的版本初步看已经基本可用，只需要在贴图上再改进一下。</p>
+<section id="game" class="case-study">
+  <h3>2.4 2D 游戏复刻场景</h3>
+  <ul class="case-details">
+    <li><strong class="case-label">场景核心需求</strong>现代游戏日常开发的需求是，输入一个视频，让 Agent 自行理解并复刻出一款游戏。要求模型既有软件开发能力，也有视觉理解能力。最重要的是，交付的程序得有<strong>正确的物理空间关系</strong>。跟鹈鹕测试一个原理，鸟和车都画出来了，最后还得看脚踩不踩得到踏板。在游戏场景，错乱的空间关系会导致游戏直接不可用。贴图美观度交互一两轮就可以修改，一次性给出能用的程序才是核心生产力。</li>
+    <li><strong class="case-label">测试结论</strong><strong class="case-result">Neon 优于 Astra。</strong></li>
+    <li><strong class="case-label">解析</strong>这次复刻的是一段钓鱼游戏。人物由模型生图，再用 JavaScript 绘图库接起动作。两段录像都看到第 4 秒，留意挥竿时的手臂：Astra 给出的版本会出现贴图跳变，手臂和鱼竿绑在一起转，动作衔接不流畅，过程很不稳定。Neon 给出的版本初步看已经基本可用，只需要在贴图上再改进一下。</li>
+  </ul>
   <div class="comparison">
             <figure>
               <video controls playsinline preload="none" poster="assets/gemini-4-review/game-01.jpg" src="assets/gemini-4-review/game-01.mp4" aria-label="录像1 - Astra效果视频" width="1280" height="720"></video>
@@ -220,20 +238,25 @@
             </figure>
           </div>
 </section>
-<section id="carbon">
-  <h3>长程任务独立开发场景：在三十万行代码里升级内核</h3>
-  <p><strong class="case-label">场景核心需求</strong>我们有一个约 30 万行代码的 Agent Harness 项目，给出的要求是“升级 DSH 内核”。运行时、上下文扩展和执行轨迹查看器都得随之调整。</p>
-  <p><strong class="case-label">测试结论</strong><strong>按梓健做同类重构的体验，Carbon 优于 Astra。</strong></p>
-  <p><strong class="case-label">解析</strong>动手之前，Carbon 先问了 10 个问题。梓健答完，Carbon High 独立运行接近 10 个小时，交了 PR，远端 CI 通过。按梓健的验收，这次一遍过，要求保留的能力都在。他以前用 GPT-6 Astra 做过同类大规模重构，往往要等用户真正用起来，再来回修几轮 bug。</p>
+<section id="carbon" class="case-study">
+  <h3>2.5 长程任务独立开发场景：在三十万行代码里升级内核</h3>
+  <ul class="case-details">
+    <li><strong class="case-label">场景核心需求</strong>我们有一个约 30 万行代码的 Agent Harness 项目，给出的要求是“升级 DSH 内核”。运行时、上下文扩展和执行轨迹查看器都得随之调整。</li>
+    <li><strong class="case-label">测试结论</strong>按梓健做同类重构的体验，<strong class="case-result">Carbon 优于 Astra。</strong></li>
+    <li><strong class="case-label">解析</strong>动手之前，Carbon 先问了 10 个问题。梓健答完，Carbon High 独立运行接近 10 个小时，交了 PR，远端 CI 通过。按梓健的验收，这次一遍过，要求保留的能力都在。他以前用 GPT-6 Astra 做过同类大规模重构，往往要等用户真正用起来，再来回修几轮 bug。</li>
+  </ul>
   <figure class="reference carbon-proof">
     <a href="assets/gemini-4-review/newcase-carbon-ci.png"><img src="assets/gemini-4-review/newcase-carbon-ci.png" width="1480" height="645" loading="lazy" alt="Carbon High 工作记录节选，界面显示 9 小时 48 分 44 秒、创建 PR 和 CI 检查通过"></a>
     <figcaption>czj 的任务记录节选。界面显示一段工作用时 9 小时 48 分 44 秒，随后收到 CI 检查通过的回执。</figcaption>
   </figure>
 </section>
-<h2 id="case-summary">三、总结</h2>
+<section class="case-summary" aria-labelledby="case-summary">
+<h3 id="case-summary">2.6 实测小结</h3>
 <p>在我们手动测试的几个场景里，Neon 基本均优于 Astra。但在我们未覆盖到的一些社区场景里，Astra 依然有它优秀的地方。我们的观点是，在整体可用的情况下，我们更喜欢 Neon 优秀的表达和展示能力。Astra 虽然可能在一些工程攻关优化上有长处，但是交流体感还是不够好。</p>
+</section>
+</section>
 
-<h2>四、从 Gemini 变强，到 Gemini 参与研发下一代 Gemini</h2>
+<h2>三、从 Gemini 变强，到 Gemini 参与研发下一代 Gemini</h2>
 <p>围绕这一轮能力提升，一个很有吸引力的问题是：Google 是否已经开始通过 AI，加速下一代 AI 的研发？</p>
 <p>11 月 19 日，Google DeepMind 发布了 Hannah Fry 与 Koray Kavukcuoglu 的访谈，其中专门讨论了递归自改进，也就是 RSI（Recursive Self-Improvement）。结合访谈内容，有几个层次值得分开理解。<sup class="refs"><a href="#ref-11" aria-label="来源 11">[11]</a></sup></p>
 <figure id="deepmind-interview" class="reference interview-figure">
@@ -248,7 +271,7 @@
 <p>到了 11 月 29 日，Koray 在接受《金融时报》采访时，又进一步将近期能力进步与发布提速，同递归自改进方面的进展联系起来，同时强调继续保留人类监督。<sup class="refs"><a href="#ref-13" aria-label="来源 13">[13]</a></sup></p>
 <p>所以，目前更有依据的判断是：<strong>AI 已经在承担越来越多的 AI 研发工作，而完整、持续自我加速的闭环，仍需要更多证据来确认。</strong></p>
 
-<h2 id="rsi-field-test">五、<strong>彩蛋与惊喜</strong>：当我们对比 Agent 对 Agent Harness 的 RSI 能力</h2>
+<h2 id="rsi-field-test">四、<strong>彩蛋与惊喜</strong>：当我们对比 Agent 对 Agent Harness 的 RSI 能力</h2>
 <p>当我们尝试使用 Gemini 自行优化 Harness 时，在这个场景下，Gemini 展示出了远胜于 GPT 的一面：<strong>对 Agent context 的理解能力远超 GPT。</strong></p>
 <p>GPT 在不引导的情况下，对 Agent context 的理解偏机械，更把它当成程序里的参数，而非语义。于是经常出现一些莫名其妙的设计，比如要求工具传入 <code>version</code>，或者给 Agent 返回一串没有解释的内部字段。Prompt 设计、工具描述也比较随意，导致 Agent 运行效果差。让它自主改 Agent Harness，越改越多“非人话”，最终彻底无法理解。</p>
 <p>Gemini 对 Agent context 有更好的理解，能意识到需要在上下文里给 Agent 一些解释。比如下面这段讨论，它主动规划了一份用时再读的开发指南（Skill），把脚本放在哪儿、怎么在本地试跑写给下一个接手的 Agent。有了这些说明，Agent 才更容易把事情做对。</p>
