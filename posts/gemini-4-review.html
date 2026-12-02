@@ -10,7 +10,7 @@
     :root { color-scheme: light; --ink: #292f35; --blue: #003366; --muted: #53616d; --rule: #d9e2eb; }
     * { box-sizing: border-box; }
     body { margin: 0; background: white; color: var(--ink); font: 17px/1.85 Charter, Georgia, "Songti SC", "Noto Serif CJK SC", serif; overflow-wrap: break-word; }
-    main { max-width: 846px; margin: 0 auto; padding: 36px 28px 64px; }
+    main { max-width: 976px; margin: 0 auto; padding: 36px 28px 64px; }
     .site-nav { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 10px; border-bottom: 2px solid var(--blue); }
     .site-nav a { color: var(--blue); text-decoration: none; }
     .site-nav a:hover { text-decoration: underline; }
@@ -51,7 +51,7 @@
     figure > a { display: block; cursor: zoom-in; }
     figcaption { margin-top: .45em; line-height: 1.55; }
     .comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 1.05em 0 1.35em; }
-    .reference { margin: 1em 0; }
+    .reference { margin: 1.2em 0 1.45em; }
     .model-roles { width: 50%; min-width: min(100%, 24rem); }
     .article-table {
       margin: 1.2em auto 1.45em;
@@ -61,7 +61,6 @@
     .article-table thead th { border-block: 1px solid #9aacbb; color: var(--blue); background: #f4f7f9; font-weight: 600; }
     .article-table tbody th { font-weight: 400; }
     .article-table td { white-space: nowrap; }
-    .opening-figure, .interview-figure, .rsi-figure { max-width: 640px; margin: 1.2em auto 1.45em; }
     @media (max-width: 660px) {
       main { padding: 22px 18px 44px; }
       body { font-size: 16px; }
@@ -98,13 +97,10 @@
     #gemini-timeline { margin: 1.25em 0 1.4em; padding: 12px 12px 6px; background: #f6f8fa; border-left: 3px solid #9ab2c5; }
     #gemini-timeline figcaption { color: var(--blue); }
     .web-video { aspect-ratio: 4 / 3; object-fit: contain; }
-    .carbon-proof { max-width: 720px; margin: 1em auto 1.25em; }
     .sources { margin-top: 2.6em; padding-top: .8em; border-top: 1px solid var(--rule); }
     .sources h2 { margin: .2em 0 .5em; font-size: 1.1rem; }
     .sources ol { margin: 0; padding-left: 1.6em; font: .86rem/1.8 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--muted); }
     .sources li:target { background: #edf2f5; }
-    @media (min-width: 1050px) { .comparison { margin-inline: -64px; } }
-    @media print { .comparison { margin-inline: 0; } }
   </style>
 </head>
 <body>
@@ -273,14 +269,29 @@
 
 <h2 id="rsi-field-test">四、<strong>彩蛋与惊喜</strong>：当我们对比 Agent 对 Agent Harness 的 RSI 能力</h2>
 <p>当我们尝试使用 Gemini 自行优化 Harness 时，在这个场景下，Gemini 展示出了远胜于 GPT 的一面：<strong>对 Agent context 的理解能力远超 GPT。</strong></p>
+<h3 id="rsi-context">主观感受 1</h3>
 <p>GPT 在不引导的情况下，对 Agent context 的理解偏机械，更把它当成程序里的参数，而非语义。于是经常出现一些莫名其妙的设计，比如要求工具传入 <code>version</code>，或者给 Agent 返回一串没有解释的内部字段。Prompt 设计、工具描述也比较随意，导致 Agent 运行效果差。让它自主改 Agent Harness，越改越多“非人话”，最终彻底无法理解。</p>
 <p>Gemini 对 Agent context 有更好的理解，能意识到需要在上下文里给 Agent 一些解释。比如下面这段讨论，它主动规划了一份用时再读的开发指南（Skill），把脚本放在哪儿、怎么在本地试跑写给下一个接手的 Agent。有了这些说明，Agent 才更容易把事情做对。</p>
 <figure id="rsi-event-source" class="reference rsi-figure">
   <a href="assets/gemini-4-review/rsi-event-source-design.png"><img src="assets/gemini-4-review/rsi-event-source-design.png" width="1508" height="1408" loading="lazy" decoding="async" alt="事件源接入方案讨论截图。Gemini 提议补充开发 Skill、接入确认卡，以及供 Agent 查看监听状态和报错的只读入口。"></a>
-  <figcaption>czj 留下的事件源方案讨论截图。三项建议当时还在等他确认。点击可看原图。</figcaption>
+  <figcaption>原方案讨论截图，Gemini 自行提出了封装 Skill 的方案。</figcaption>
 </figure>
-<p>这也是这次实测让我觉得 Gemini 值得重新关注的原因：Coding 和长程任务能力的提升，既影响我们今天能把多少工作交给它，也可能影响未来 AI 系统本身会以怎样的速度被改进。</p>
-<p>如果你对 Gemini 的判断，仍然来自几个月前的一次使用体验，现在值得拿手边最熟悉、也最难的一个任务，再试一次。</p>
+<h3 id="rsi-memory">主观感受 2</h3>
+<p>我们还设计了一次实验，让 Gemini 对一个 Agent Harness 的记忆系统做优化。它先让 Harness 在 DolphinBench 里回放几个月的对话。跑到第 736 轮，梓健问，跑到这里，记忆系统已经露出了什么问题？Gemini 把<strong>实验日志、实际写下来的记忆文件，以及 Harness 源码里的提示词和容量限制</strong>放在一起看，找到了两个在短对话里很难看出来的问题。</p>
+<p>一个是项目笔记越写越像流水账。子文档没有容量上限，提示词又要求“改前通读全文”。假设每轮多写一段，第 1 轮读一段，第 2 轮读两段。这样更新 N 轮，光是反复通读的累计开销就到了 O(N²)。另一个是记忆首页 <code>MEMORY.md</code> 的篇幅分配倒了过来。光是“什么时候该主动提醒用户”就占了七成多，真正帮 Agent 找到各个项目的目录只剩 13 行。</p>
+<p>动手之前，梓健确认先把旧版封存作对照，再把评测和代码改动分开提交。Gemini 据此给主题页设了上限，让项目页只保留当前进展，也给首页的主动提醒单独限了篇幅。它还加了一道门槛，当天只有几句新对话，就留到下一晚一起整理。改完后，它特地去看一个只有 275 个 token 的晚上，确认那晚一次模型都没调，第二晚也补上了这段记忆。从诊断、修改到同口径的 A/B 复测，Gemini 把这一轮走完了。跨夜复测结束后，要接着分析错题，还得有人再叫它一声。</p>
+<p>改前改后都取 Morgan 的前 753 轮对话，问同样的 93 道题。<strong>完整产品配置从答对 80 题到 81 题，准确率从 86.02% 升到 87.10%，提高了 1.08 个百分点。</strong>单题中位耗时从 70.0 秒降到 39.8 秒，降了 43.2%，输入 token 少了 7.6%。保存下来的记忆文档总体积也小了 25.1%。只靠记忆作答的对照组从 79 题降到了 78 题。这次最明显的收益，还是记忆占得少了，回答也快了。</p>
+<p>这个过程为什么让人惊喜？以往让 Agent 改自己的 Harness，它常常连我们想优化什么都很难抓准。这次 Gemini 能在实验中途发现，写在提示词里的一句要求，过几百轮就会变成反复重读整本笔记的负担。我们猜，Gemini 在训练时可能接触过类似场景。至少在这次交付里，它确实读懂了这些约束对 Agent 意味着什么，也把握住了我们做开发时真正想解决的问题。</p>
+
+<h2 id="conclusion">五、总结与待改进点</h2>
+<p>我们尚且不能定论 Gemini 是一个完全超越 Astra 的模型，但在这轮对比中，已经看到了它的长处。Astra 做不好的几个场景，Gemini 已经能交出我们愿意用的版本。甚至这些藏在模型能力里的“RSI”小线索，也让我们对 Google 内部在怎样做研发有了新的认识。这在几个月前，是我们完全无法预期的。</p>
+<p>这也给长期占据首选位置的 OpenAI 和 Anthropic 带来了一点冲击。对我们这些用模型的人来说，多一个选择很实在。下次觉得手头的模型“降智”或“难用”，总算还有别家值得试试。</p>
+<p>当然，现在的 Gemini 也还并非十全十美。我们在评测里感受最直接的缺点，就是<strong>整体速度还是偏慢</strong>。梓健翻了自己的运行记录，在 Antigravity Harness 里看到两处会让人多等一会儿的地方。</p>
+<ol>
+  <li><strong>改一个局部，有时要等它重写整份文件。</strong> 碰到已有的 <code>design.md</code>、<code>prototype.html</code> 或规范文档，明明用 <code>edit_file</code> 改几行就够了，Agent 却倾向于调 <code>write_file</code>，把几千个 token 从头输出一遍。</li>
+  <li><strong>工具调用报错，还得再跑一轮。</strong> 梓健在记录里看到，哪怕这一轮只调一次工具，也经常会插进一条系统提醒 <code>&lt;SYSTEM_MESSAGE&gt; Reminder: work efficiently</code>。这条提醒累计插入了 1,452 次，其中 10 次和函数调用的内容混在一起，触发报错，只好重跑。</li>
+</ol>
+<p>但总的来说，这两处问题都有可能在后续的小版本里得到改善。而 Gemini 已经做好的那些事，从一句话拿到两页能开会的 PPT，到让 Agent 找出自己越跑越慢的原因，确实让人眼前一亮。</p>
 <footer class="sources"><h2>参考资料</h2>
 <ol>
   <li id="ref-1"><a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-1-pro/">Google｜Gemini 3.1 Pro 发布公告</a></li>
